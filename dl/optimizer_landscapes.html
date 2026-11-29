@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How optimizers move across a loss landscape</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; color: #222; display: flex; min-height: 100vh; }
+  aside { width: 310px; padding: 14px 16px; background: #f4f5f7; border-right: 1px solid #ddd; overflow-y: auto; font-size: 14px; }
+  aside h2 { font-size: 15px; margin: 16px 0 6px; }
+  aside label { display: block; margin: 8px 0 2px; }
+  aside select, aside input[type=number] { width: 100%; padding: 3px; }
+  aside input[type=range] { width: 100%; }
+  .opt { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .opt span.sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .opt label { margin: 0; flex: 1; white-space: nowrap; }
+  .opt select { width: 90px; }
+  main { flex: 1; padding: 14px 18px; min-width: 0; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  #formula { font-family: ui-monospace, monospace; margin: 4px 0; }
+  .note { color: #555; font-size: 13px; margin: 3px 0; }
+  .panels { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+  #view3d { flex: 1 1 520px; height: 560px; border: 1px solid #ddd; position: relative; }
+  #contourBox { flex: 1 1 420px; }
+  #contour { width: 100%; height: auto; }
+  .controls { display: flex; gap: 10px; align-items: center; margin: 10px 0; flex-wrap: wrap; }
+  .controls button { padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  .controls input[type=range] { flex: 1; min-width: 180px; }
+  table { border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  td, th { border: 1px solid #ddd; padding: 4px 8px; text-align: right; }
+  td:first-child, th:first-child, td:last-child, th:last-child { text-align: left; }
+  #legend span { margin-right: 14px; white-space: nowrap; font-size: 13px; }
+  #legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  @media (max-width: 800px) { body { flex-direction: column; } aside { width: 100%; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+</head>
+<body>
+<aside>
+  <h2>Objective function</h2>
+  <select id="fn"></select>
+  <h2>Optimizers and learning rates</h2>
+  <div id="opts"></div>
+  <label>Set all learning rates <select id="allLr"></select></label>
+  <h2>Run settings</h2>
+  <label>Update steps: <b id="stepsVal"></b></label>
+  <input type="range" id="steps" min="1" max="300" value="60">
+  <label>Momentum coefficient: <b id="muVal"></b></label>
+  <input type="range" id="mu" min="0" max="0.99" step="0.01" value="0.9">
+  <label>Starting x</label><input type="number" id="x0" step="0.05">
+  <label>Starting y</label><input type="number" id="y0" step="0.05">
+  <h2>Display</h2>
+  <label><input type="checkbox" id="showContour" checked> Show contour view</label>
+  <label><input type="checkbox" id="compress"> Compress display heights (asinh)</label>
+  <label>Time per step: <b id="msVal"></b> ms</label>
+  <input type="range" id="ms" min="50" max="1000" step="50" value="250">
+</aside>
+<main>
+  <h1>How optimizers move across a loss landscape</h1>
+  <div id="formula"></div>
+  <div class="note" id="note"></div>
+  <div class="note" id="compNote"></div>
+  <div class="controls">
+    <button id="play">&#9654; Play</button>
+    <button id="reset">&#8634; Reset</button>
+    <input type="range" id="scrub" min="0" max="60" value="0">
+    <span>Step: <b id="stepLabel">0</b></span>
+  </div>
+  <div id="legend"></div>
+  <div class="panels">
+    <div id="view3d"></div>
+    <div id="contourBox"><svg id="contour"></svg></div>
+  </div>
+  <div class="note">Drag to rotate the 3D view, scroll to zoom. Points outside the plotting window are not drawn; the optimization itself continues unless the numerical guard stops it.</div>
+  <table id="table"></table>
+  <div class="note">All methods use exact gradients, the same starting point and zero optimizer state. Nesterov evaluates the gradient at the look-ahead position. RMSprop: decay 0.99. Adam: &beta;&#8321;=0.9, &beta;&#8322;=0.999 with bias correction. Both use &epsilon;=1e-8.</div>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+
+// BEGIN-MATH
+const NAMES = ["GD", "GD + momentum", "Nesterov", "RMSprop", "Adam"];
+const COLORS = ["#d62728", "#ff7f0e", "#2ca02c", "#9467bd", "#1f77b4"];
+const RATES = [0.0001, 0.001, 0.003, 0.01, 0.03, 0.05, 0.1, 0.2, 0.5, 1];
+const BC = [1.5, 2.25, 2.625];
+
+const LANDS = {
+  "Beale’s function": {
+    f: (x, y) => BC.reduce((s, c, i) => s + (c + x * (y ** (i + 1) - 1)) ** 2, 0),
+    grad: (x, y) => { let dx = 0, dy = 0;
+      BC.forEach((c, i) => { const k = i + 1, a = y ** k - 1, r = c + x * a; dx += 2 * r * a; dy += 2 * r * x * k * y ** (k - 1); });
+      return [dx, dy]; },
+    b: [-1, 4, -1.25, 1.25], start: [1, 0], compress: true,
+    pts: [[3, 0.5, "Global minimum"]],
+    formula: "f(x,y) = Σₖ₌₁³ [cₖ + x(yᵏ − 1)]²,   c = (1.5, 2.25, 2.625)",
+    note: "The surface shows a zoomed-in window around the curved valley and the global minimum at (3, 0.5)."
+  },
+  "Quadratic saddle": {
+    f: (x, y) => x * x - y * y, grad: (x, y) => [2 * x, -2 * y],
+    b: [-2, 2, -2, 2], start: [1, 0.05], compress: false,
+    pts: [[0, 0, "Saddle"]],
+    formula: "f(x,y) = x² − y²",
+    note: "Try starting at (0, 0), then at (0, 0.05). The surface is unbounded below along y."
+  },
+  "Quartic double well": {
+    f: (x, y) => x * x + (y * y - 1) ** 2, grad: (x, y) => [2 * x, 4 * y * (y * y - 1)],
+    b: [-2, 2, -1.6, 1.6], start: [1, 0.05], compress: false,
+    pts: [[0, 0, "Saddle"], [0, -1, "Global minimum"], [0, 1, "Global minimum"]],
+    formula: "f(x,y) = x² + (y² − 1)²",
+    note: "Start at (0, 0), then try y = 0.05 and y = −0.05. The sign of the perturbation decides which well is reached."
+  }
+};
+
+function trajectory(L, start, name, rate, steps, mu) {
+  let pos = start.slice(), v = [0, 0], m = [0, 0], s = [0, 0];
+  const path = [[pos[0], pos[1], L.f(pos[0], pos[1])]];
+  let status = "Completed";
+  for (let t = 1; t <= steps; t++) {
+    const q = name === "Nesterov" ? [pos[0] + mu * v[0], pos[1] + mu * v[1]] : pos;
+    const g = L.grad(q[0], q[1]);
+    let d;
+    if (name === "GD") d = g.map(a => -rate * a);
+    else if (name === "GD + momentum" || name === "Nesterov") { v = v.map((vi, i) => mu * vi - rate * g[i]); d = v.slice(); }
+    else if (name === "RMSprop") { s = s.map((si, i) => 0.99 * si + 0.01 * g[i] * g[i]); d = g.map((gi, i) => -rate * gi / (Math.sqrt(s[i]) + 1e-8)); }
+    else { m = m.map((mi, i) => 0.9 * mi + 0.1 * g[i]); s = s.map((si, i) => 0.999 * si + 0.001 * g[i] * g[i]);
+      d = m.map((mi, i) => -rate * (mi / (1 - 0.9 ** t)) / (Math.sqrt(s[i] / (1 - 0.999 ** t)) + 1e-8)); }
+    const c = [pos[0] + d[0], pos[1] + d[1]];
+    if (!c.every(Number.isFinite) || Math.max(Math.abs(c[0]), Math.abs(c[1])) > 1e4) { status = `Stopped before step ${t}: numerical guard`; break; }
+    pos = c;
+    path.push([pos[0], pos[1], L.f(pos[0], pos[1])]);
+  }
+  return { path, status };
+}
+// END-MATH
+
+const $ = id => document.getElementById(id);
+const N = 121, SPAN = 10, HS = 4;
+const TRAIL_PX = 4, HEAD_PX = 8, TRAIL_OPACITY = 0.45;
+
+// ---------- controls ----------
+const fmtRate = r => String(r);
+$('fn').innerHTML = Object.keys(LANDS).map(k => `<option>${k}</option>`).join('');
+$('allLr').innerHTML = RATES.map(r => `<option ${r === 0.01 ? 'selected' : ''}>${fmtRate(r)}</option>`).join('');
+$('opts').innerHTML = NAMES.map((n, i) => `<div class="opt"><input type="checkbox" id="on${i}" checked>
+  <span class="sw" style="background:${COLORS[i]}"></span><label for="on${i}">${n}</label>
+  <select id="lr${i}">${RATES.map(r => `<option ${r === 0.01 ? 'selected' : ''}>${fmtRate(r)}</option>`).join('')}</select></div>`).join('');
+
+let L, fname, compress = false;
+
+// ---------- three.js scene ----------
+const view = $('view3d');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
+camera.position.set(9, 7, 11);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, 1.5, 0);
+orbit.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(5, 10, 6);
+scene.add(sun);
+const landGroup = new THREE.Group(), runGroup = new THREE.Group();
+scene.add(landGroup, runGroup);
+const lineMats = [];
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  lineMats.forEach(m => m.resolution.set(w, h));
+}
+new ResizeObserver(resize).observe(view);
+
+function clearGroup(g) {
+  g.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) { if (o.material.map && o.material.map !== dotTex) o.material.map.dispose(); o.material.dispose(); }
+  });
+  g.clear();
+}
+const dotTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fillStyle = '#fff'; x.fill();
+  return new THREE.CanvasTexture(c);
+})();
+function label(text, pos, size = 0.8) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const x = c.getContext('2d'); x.font = 'bold 32px sans-serif'; x.fillStyle = '#222';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 32);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  sp.position.copy(pos); sp.scale.set(size * 4, size, 1);
+  return sp;
+}
+function dots(color, px, opacity, positions) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color, size: px, map: dotTex, transparent: true, opacity,
+    sizeAttenuation: false, alphaTest: 0.05, depthWrite: false }));
+  p.frustumCulled = false;
+  return p;
+}
+const num = v => Number(v.toPrecision(3)).toString();
+
+// ---------- landscape (surface + contour base) ----------
+let hlo, hhi, hvals, sx, sy, mapX, mapZ, mapH, contourW, contourH;
+const H = f => compress ? Math.asinh(f) : f;
+
+function buildLandscape() {
+  clearGroup(landGroup);
+  const [xmin, xmax, ymin, ymax] = L.b;
+  hvals = new Float64Array(N * N);
+  hlo = Infinity; hhi = -Infinity;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const h = H(L.f(xmin + (xmax - xmin) * i / (N - 1), ymin + (ymax - ymin) * j / (N - 1)));
+    hvals[j * N + i] = h; hlo = Math.min(hlo, h); hhi = Math.max(hhi, h);
+  }
+  mapX = x => (x - xmin) / (xmax - xmin) * SPAN - SPAN / 2;
+  mapZ = y => -((y - ymin) / (ymax - ymin) * SPAN - SPAN / 2);
+  mapH = f => (H(f) - hlo) / (hhi - hlo) * HS;
+
+  const pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3), idx = [];
+  const c = new THREE.Color();
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = j * N + i, t = (hvals[k] - hlo) / (hhi - hlo);
+    pos.set([i / (N - 1) * SPAN - SPAN / 2, t * HS, -(j / (N - 1) * SPAN - SPAN / 2)], k * 3);
+    c.set(d3.interpolateGreys(0.08 + 0.5 * t)); col.set([c.r, c.g, c.b], k * 3);
+    if (i < N - 1 && j < N - 1) { idx.push(k, k + 1, k + N, k + 1, k + N + 1, k + N); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  landGroup.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide,
+    transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
+
+  const seg = [], P = k => [pos[k * 3], pos[k * 3 + 1] + 0.005, pos[k * 3 + 2]];
+  for (let a = 0; a < N; a += 10) for (let b = 0; b < N - 1; b++) {
+    seg.push(...P(a * N + b), ...P(a * N + b + 1), ...P(b * N + a), ...P((b + 1) * N + a));
+  }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
+  landGroup.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x555555, transparent: true, opacity: 0.3 })));
+
+  const h2 = SPAN / 2;
+  const ax = new THREE.BufferGeometry();
+  ax.setAttribute('position', new THREE.Float32BufferAttribute([-h2, 0, h2, h2, 0, h2, -h2, 0, h2, -h2, 0, -h2, -h2, 0, h2, -h2, HS, h2], 3));
+  landGroup.add(new THREE.LineSegments(ax, new THREE.LineBasicMaterial({ color: 0x222222 })));
+  landGroup.add(label('x', new THREE.Vector3(h2 + 0.7, 0, h2)), label('y', new THREE.Vector3(-h2, 0, -h2 - 0.7)),
+    label(compress ? 'asinh(f)' : 'f', new THREE.Vector3(-h2, HS + 0.6, h2)),
+    label(num(xmin), new THREE.Vector3(-h2, 0, h2 + 0.6), 0.55), label(num(xmax), new THREE.Vector3(h2, 0, h2 + 0.6), 0.55),
+    label(num(ymin), new THREE.Vector3(-h2 - 0.7, 0, h2), 0.55), label(num(ymax), new THREE.Vector3(-h2 - 0.7, 0, -h2), 0.55));
+  for (const [x, y, name] of L.pts) {
+    const p = dots('#e7298a', 11, 1, [mapX(x), mapH(L.f(x, y)) + 0.06, mapZ(y)]); landGroup.add(p);
+  }
+  buildContourBase();
+}
+
+function buildContourBase() {
+  const [xmin, xmax, ymin, ymax] = L.b;
+  const svg = d3.select('#contour'); svg.selectAll('*').remove();
+  const m = { l: 46, r: 12, t: 12, b: 36 }, W = 520;
+  const Hh = Math.round(W * (ymax - ymin) / (xmax - xmin));
+  contourW = W; contourH = Hh;
+  svg.attr('viewBox', `0 0 ${W + m.l + m.r} ${Hh + m.t + m.b}`);
+  sx = d3.scaleLinear([xmin, xmax], [0, W]); sy = d3.scaleLinear([ymin, ymax], [Hh, 0]);
+  const g = svg.append('g').attr('transform', `translate(${m.l},${m.t})`);
+  const levels = []; const span = hhi - hlo;
+  for (let i = 0; i <= 14; i++) levels.push(hlo + span * 0.62 ** (14 - i));
+  const gp = d3.geoPath(d3.geoTransform({ point(x, y) { this.stream.point(((x - 0.5) / (N - 1)) * W, Hh * (1 - (y - 0.5) / (N - 1))); } }));
+  g.append('g').selectAll('path').data(d3.contours().size([N, N]).thresholds(levels)(Array.from(hvals))).join('path')
+    .attr('d', gp).attr('fill', '#444').attr('fill-opacity', 0.1).attr('stroke', '#444').attr('stroke-opacity', 0.35).attr('stroke-width', 0.8);
+  g.append('g').attr('transform', `translate(0,${Hh})`).call(d3.axisBottom(sx).ticks(8));
+  g.append('g').call(d3.axisLeft(sy).ticks(Math.max(4, Math.round(8 * (ymax - ymin) / (xmax - xmin)))));
+  g.append('text').attr('x', W / 2).attr('y', Hh + 32).attr('text-anchor', 'middle').attr('font-size', 13).text('x');
+  g.append('text').attr('transform', 'rotate(-90)').attr('x', -Hh / 2).attr('y', -34).attr('text-anchor', 'middle').attr('font-size', 13).text('y');
+  g.append('g').attr('id', 'special').selectAll('path').data(L.pts).join('path')
+    .attr('transform', d => `translate(${sx(d[0])},${sy(d[1])})`).attr('d', d3.symbol(d3.symbolCross, 70)).attr('fill', '#e7298a');
+  g.append('g').attr('id', 'runsSvg');
+}
+
+// ---------- runs ----------
+let runs = [], maxStep = 0, step = 0, playing = false, acc = 0;
+
+function activeSettings() {
+  return { steps: +$('steps').value, mu: +$('mu').value, x0: +$('x0').value, y0: +$('y0').value };
+}
+
+function buildRuns() {
+  clearGroup(runGroup); lineMats.length = 0; runs = [];
+  const { steps, mu, x0, y0 } = activeSettings();
+  const [xmin, xmax, ymin, ymax] = L.b, w = view.clientWidth, h = view.clientHeight;
+  const gs = d3.select('#runsSvg'); gs.selectAll('*').remove();
+  const rows = [];
+  const W3 = (x, y, f) => new THREE.Vector3(mapX(x), mapH(f) + 0.06, mapZ(y));
+  NAMES.forEach((name, i) => {
+    if (!$('on' + i).checked) return;
+    const rate = +$('lr' + i).value;
+    const { path, status } = trajectory(L, [x0, y0], name, rate, steps, mu);
+    let n = path.findIndex(p => p[0] < xmin || p[0] > xmax || p[1] < ymin || p[1] > ymax);
+    let note = status;
+    if (n >= 0) note += `; left the plot at step ${n}`; else n = path.length;
+    const pts = path.slice(0, Math.max(n, 1));
+    const world = pts.map(p => W3(p[0], p[1], p[2]));
+    const flat = world.flatMap(v => [v.x, v.y, v.z]);
+    let line = null;
+    if (pts.length > 1) {
+      const lg = new LineGeometry(); lg.setPositions(flat);
+      const lm = new LineMaterial({ color: COLORS[i], linewidth: 3, resolution: new THREE.Vector2(w, h) });
+      lineMats.push(lm); line = new Line2(lg, lm); line.frustumCulled = false; line.visible = false; runGroup.add(line);
+    }
+    const trail = dots(COLORS[i], TRAIL_PX, TRAIL_OPACITY, flat);
+    const head = dots(COLORS[i], HEAD_PX, 1, flat.slice(0, 3));
+    runGroup.add(trail, head);
+    const sPath = gs.append('path').attr('fill', 'none').attr('stroke', COLORS[i]).attr('stroke-width', 2.5);
+    const sTrail = gs.append('g').selectAll('circle').data(pts).join('circle').attr('r', 2.2).attr('fill', COLORS[i])
+      .attr('fill-opacity', TRAIL_OPACITY).attr('cx', d => sx(d[0])).attr('cy', d => sy(d[1]));
+    const sHead = gs.append('circle').attr('r', 4.5).attr('fill', COLORS[i]).attr('stroke', '#fff').attr('stroke-width', 1);
+    const last = path[path.length - 1];
+    rows.push(`<tr><td>${name}</td><td>${rate}</td><td>${path.length - 1}</td><td>${last[0].toPrecision(5)}</td><td>${last[1].toPrecision(5)}</td><td>${last[2].toPrecision(5)}</td><td>${note}</td></tr>`);
+    runs.push({ name, color: COLORS[i], rate, pts, flat, line, trail, head, sPath, sTrail, sHead, len: pts.length });
+  });
+  gs.append('g').selectAll('path').data([[x0, y0]]).join('path')
+    .attr('transform', d => `translate(${sx(d[0])},${sy(d[1])})`).attr('d', d3.symbol(d3.symbolDiamond, 80)).attr('fill', '#111');
+  const f0 = L.f(x0, y0);
+  runGroup.add(dots('#111', 10, 1, [mapX(x0), mapH(f0) + 0.06, mapZ(y0)]));
+  $('table').innerHTML = '<tr><th>Optimizer</th><th>Learning rate</th><th>Steps</th><th>Final x</th><th>Final y</th><th>Final f</th><th>Status</th></tr>' + rows.join('');
+  $('legend').innerHTML = runs.map(r => `<span><i style="background:${r.color}"></i>${r.name} (α=${r.rate})</span>`).join('') +
+    '<span>◆ start</span><span style="color:#e7298a">✚ minimum / saddle</span>';
+  maxStep = runs.length ? Math.max(...runs.map(r => r.len - 1)) : 0;
+  $('scrub').max = maxStep;
+  step = 0; acc = 0; playing = false; $('play').innerHTML = '&#9654; Play';
+  setStep(0);
+}
+
+const line2d = d3.line().x(d => sx(d[0])).y(d => sy(d[1]));
+function setStep(k) {
+  step = Math.max(0, Math.min(k, maxStep));
+  for (const r of runs) {
+    const j = Math.min(step, r.len - 1);
+    if (r.line) { r.line.visible = j > 0; r.line.geometry.instanceCount = j; }
+    r.trail.geometry.setDrawRange(0, j + 1);
+    const hp = r.head.geometry.attributes.position;
+    hp.setXYZ(0, r.flat[3 * j], r.flat[3 * j + 1], r.flat[3 * j + 2]); hp.needsUpdate = true;
+    r.sPath.attr('d', line2d(r.pts.slice(0, j + 1)));
+    r.sTrail.style('display', (d, i) => i <= j ? null : 'none');
+    r.sHead.attr('cx', sx(r.pts[j][0])).attr('cy', sy(r.pts[j][1]));
+  }
+  $('scrub').value = step; $('stepLabel').textContent = step;
+}
+
+// ---------- animation loop with constant time per step ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(now - last, 250); last = now;
+  if (playing) {
+    const ms = +$('ms').value; acc += dt; let moved = false;
+    while (acc >= ms) {
+      acc -= ms;
+      if (step < maxStep) { step++; moved = true; } else { playing = false; acc = 0; $('play').innerHTML = '&#9654; Play'; break; }
+    }
+    if (moved) setStep(step);
+  }
+  orbit.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ---------- wiring ----------
+function applyFunction(resetStart) {
+  fname = $('fn').value; L = LANDS[fname];
+  if (resetStart) {
+    $('x0').value = L.start[0]; $('y0').value = L.start[1];
+    $('compress').checked = L.compress;
+  }
+  compress = $('compress').checked;
+  const [xmin, xmax, ymin, ymax] = L.b;
+  $('x0').min = xmin; $('x0').max = xmax; $('y0').min = ymin; $('y0').max = ymax;
+  $('formula').textContent = L.formula; $('note').textContent = L.note;
+  $('compNote').textContent = compress ? 'Surface heights and contour levels use asinh(f). Table values and optimizer updates use the original f.' : '';
+  buildLandscape(); buildRuns();
+}
+function clampStart() {
+  const [xmin, xmax, ymin, ymax] = L.b;
+  $('x0').value = Math.min(xmax, Math.max(xmin, +$('x0').value));
+  $('y0').value = Math.min(ymax, Math.max(ymin, +$('y0').value));
+}
+const showVals = () => { $('stepsVal').textContent = $('steps').value; $('muVal').textContent = (+$('mu').value).toFixed(2); $('msVal').textContent = $('ms').value; };
+
+$('fn').addEventListener('change', () => applyFunction(true));
+$('compress').addEventListener('change', () => applyFunction(false));
+$('allLr').addEventListener('change', () => { NAMES.forEach((n, i) => $('lr' + i).value = $('allLr').value); buildRuns(); });
+NAMES.forEach((n, i) => { $('on' + i).addEventListener('change', buildRuns); $('lr' + i).addEventListener('change', buildRuns); });
+['steps', 'mu'].forEach(id => $(id).addEventListener('input', () => { showVals(); buildRuns(); }));
+['x0', 'y0'].forEach(id => $(id).addEventListener('change', () => { clampStart(); buildRuns(); }));
+$('ms').addEventListener('input', showVals);
+$('showContour').addEventListener('change', () => { $('contourBox').style.display = $('showContour').checked ? '' : 'none'; resize(); });
+$('play').addEventListener('click', () => {
+  if (playing) { playing = false; $('play').innerHTML = '&#9654; Play'; return; }
+  if (step >= maxStep) setStep(0);
+  acc = 0; playing = true; $('play').innerHTML = '&#9208; Pause';
+});
+$('reset').addEventListener('click', () => { playing = false; acc = 0; $('play').innerHTML = '&#9654; Play'; setStep(0); });
+$('scrub').addEventListener('input', () => { playing = false; $('play').innerHTML = '&#9654; Play'; setStep(+$('scrub').value); });
+
+showVals();
+resize();
+applyFunction(true);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
