@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review Questions - LLMs II</title>
+<style>
+:root{
+  --bg:#f6f7f5; --surface:#fff; --text:#1d2523; --muted:#5d6966; --line:#dfe4e1;
+  --accent:#0f6b66; --accent-soft:#e3f1ef;
+  --ok:#17693a; --ok-bg:#e4f4ea; --bad:#a3262a; --bad-bg:#fbe9ea;
+  --r:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:28px 18px 80px}
+header h1{font-size:1.6rem;margin:0 0 4px;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;margin:14px 0 6px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bottom{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.bar .prog{margin-left:auto;color:var(--muted);font-size:.9rem}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text);padding:7px 13px;min-height:38px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#0b5753;color:#fff}
+button:focus-visible,.opt:focus-within{outline:3px solid #7cc4be;outline-offset:2px}
+h2.topic{font-size:1.1rem;margin:34px 0 4px;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 14px;margin-top:14px}
+.stem{display:flex;gap:10px;font-weight:600;margin:0 0 12px}
+.stem .stxt{min-width:0;flex:1}
+.stem ul{margin:8px 0;padding-left:22px;font-weight:400}
+.stem li{margin:4px 0}
+.stem .n{color:var(--accent);min-width:1.8em}
+.opts{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;background:#fff}
+.opt:hover{border-color:var(--accent);background:var(--accent-soft)}
+.opt:focus-visible{outline:3px solid #7cc4be;outline-offset:2px}
+.opt.correct,.opt.correct:hover{border-color:var(--ok);background:var(--ok-bg)}
+.opt.wrong,.opt.wrong:hover{border-color:var(--bad);background:var(--bad-bg)}
+.otxt{min-width:0;flex:1}
+.code{margin:0;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto;background:#f1f4f2;border-radius:6px;padding:8px 10px}
+.opt.correct .code{background:#cfeadb}.opt.wrong .code{background:#f6d6d8}
+.bar .prog{font-weight:600;color:var(--text)}
+.opt input{margin-top:5px;accent-color:var(--accent)}
+.opt .ltr{font-weight:700;min-width:1.4em;color:var(--muted)}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.revealed .opt{cursor:default}
+.revealed .opt:hover{background:#fff;border-color:var(--line)}
+.revealed .opt.sel{background:#fff}
+.revealed .opt.correct,.revealed .opt.correct:hover{border-color:var(--ok);background:var(--ok-bg)}
+.revealed .opt.wrong,.revealed .opt.wrong:hover{border-color:var(--bad);background:var(--bad-bg)}
+.tag{margin-left:auto;font-size:.8rem;font-weight:700;white-space:nowrap;padding-left:8px}
+.correct .tag{color:var(--ok)} .wrong .tag{color:var(--bad)}
+.gloss{color:var(--muted);font-weight:400;font-style:normal}
+.stem .gloss{font-weight:400}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.why{margin-top:12px;padding:10px 12px;border-left:4px solid var(--ok);background:var(--ok-bg);border-radius:6px;font-size:.95rem}
+.why[hidden]{display:none}
+footer{margin-top:40px;color:var(--muted);font-size:.9rem}
+@media(max-width:520px){.tag{display:none}.q{padding:14px 12px}}
+@media(prefers-reduced-motion:no-preference){.opt{transition:background .15s,border-color .15s}}
+code{font-family:Consolas,Menlo,monospace;background:#eef1ef;padding:2px 5px;border-radius:4px}pre.code{white-space:pre;overflow-x:auto;background:#f1f4f3;border:1px solid var(--line);padding:14px 16px;border-radius:8px;text-align:left}pre.code code{background:none;padding:0}</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Review Questions - LLMs II</h1>
+  <p>Click an option to check your answer. Options are shuffled each time.</p>
+</header>
+<div class="bar">
+  <button id="shuffleBtn" class="primary">Shuffle again</button>
+  <button id="revealBtn">Show all answers</button>
+  <span class="prog" id="score" aria-live="polite"></span>
+</div>
+<main id="root"></main>
+</div>
+
+<script>
+const DATA = [
+  {
+    "topic": "Topic 15: Large Language Models II",
+    "items": [
+      {
+        "id": "Q01",
+        "html": true,
+        "q": "A company deploys a raw pretrained base language model directly as a customer-support chatbot. When a user enters the prompt <em>&ldquo;How can I reset my router password?&rdquo;</em>, the model outputs <em>&ldquo;How can I change my Wi-Fi network name? How can I upgrade my router firmware?&rdquo;</em> Why does the model behave this way?",
+        "o": [
+          "It was trained to predict likely document continuations rather than to follow user instructions.",
+          "It experienced catastrophic forgetting of networking knowledge during pretraining.",
+          "Its reward function assigned a negative score to direct technical troubleshooting.",
+          "Its input prompt lacked the <code>&lt;think&gt;</code> and <code>&lt;/think&gt;</code> delimiters required for text generation."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q04",
+        "html": true,
+        "q": "An analyst takes a pretrained language model capable of answering general trivia and fine-tunes it exclusively on thousands of labeled financial earnings sentences to output either <em>&ldquo;Bullish&rdquo;</em> or <em>&ldquo;Bearish&rdquo;</em>. Afterward, when asked <em>&ldquo;What is the capital of Japan?&rdquo;</em>, the model outputs <em>&ldquo;Bullish&rdquo;</em>. What phenomenon does this illustrate?",
+        "o": [
+          "Catastrophic forgetting, where single-task fine-tuning improves target task performance but degrades performance on other tasks.",
+          "Reward hacking, where the model exploits flaws in a learned human preference model.",
+          "In-context learning, where the model infers the task structure from few-shot examples in the prompt.",
+          "Sycophancy, where the model tailors its response to match the user's implicit beliefs."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q05",
+        "html": true,
+        "q": "How does multitask instruction tuning (such as FLAN) overcome the primary limitation of fine-tuning a pretrained model with a task-specific feedforward classifier on a single downstream task?",
+        "o": [
+          "It phrases diverse tasks as natural language instructions and trains the model via language modeling across <code>&lt;instruction + input, output&gt;</code> pairs.",
+          "It attaches a separate classification head for every new task while freezing all pretrained Transformer layers.",
+          "It replaces supervised learning entirely with unsupervised clustering over unlabeled internet text.",
+          "It restricts training to a single domain so the model does not confuse different task formats."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q07",
+        "html": true,
+        "q": "When preparing a dialogue summarization dataset (such as SAMSum) for instruction tuning, developers wrap the same <code>{dialogue}</code> and <code>{summary}</code> fields in multiple different phrasing templates (e.g., <em>&ldquo;Briefly summarize that dialogue.&rdquo;</em> vs. <em>&ldquo;What were the main points in that conversation?&rdquo;</em>). What is the primary purpose of using multiple templates per dataset?",
+        "o": [
+          "To prevent overfitting to a single prompt phrasing and help the model generalize to varied natural language instructions.",
+          "To convert a supervised dataset into pairwise winning and losing completions for Bradley-Terry training.",
+          "To force the model to generate multiple distinct summaries simultaneously during a single inference pass.",
+          "To strip out special chat tokens so the model can be trained without a tokenizer."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q11",
+        "html": true,
+        "q": "Consider a chat model using the ChatML template during inference. The user has asked one question, the assistant has replied, and the user has just submitted a follow-up question. How is this conversation fed into the LLM to generate the assistant's next reply?",
+        "o": [
+          "As a single contiguous sequence of tokens where each message is wrapped in special role tokens (<code>&lt;|im_start|&gt;</code>, <code>&lt;|im_sep|&gt;</code>, <code>&lt;|im_end|&gt;</code>), ending with <code>&lt;|im_start|&gt;assistant&lt;|im_sep|&gt;</code>.",
+          "As three separate parallel token batches processed independently by different attention heads, without special role delimiters.",
+          "By feeding only the user's latest follow-up question into the model while storing previous turns inside the reward model's weights.",
+          "By appending <code>&lt;|im_end|&gt;</code> immediately after <code>&lt;|im_start|&gt;assistant&lt;|im_sep|&gt;</code> so the model knows where to stop before generating text."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q12",
+        "html": true,
+        "q": "Why is Supervised Fine-Tuning (SFT) alone often insufficient for producing a well-aligned LLM assistant, motivating a subsequent Reinforcement Learning Fine-Tuning stage?",
+        "o": [
+          "Human preferences involve complex nuances, style trade-offs, and ethical considerations that cannot be fully captured by a finite set of human-written demonstrations.",
+          "SFT models are only capable of next-token prediction on base web documents and cannot process conversational chat templates.",
+          "SFT is an unsupervised learning method that cannot utilize labeled prompt-response examples.",
+          "SFT models require a separate reward model during inference to select each token from the vocabulary."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q14",
+        "html": true,
+        "q": "When formulating LLM preference tuning as a Reinforcement Learning problem, what do the <strong>state <em>s<sub>t</sub></em></strong>, <strong>action <em>a<sub>t</sub></em></strong>, and <strong>policy <em>&pi;<sub>&theta;</sub></em>(<em>a<sub>t</sub></em> | <em>s<sub>t</sub></em>)</strong> correspond to?",
+        "o": [
+          "The state is the current context, the action is selecting the next token from the vocabulary, and the policy is the LLM's probability distribution over the next token.",
+          "The state is the LLM's parameter weights, the action is the human labeler's preference score, and the policy is the reward model.",
+          "The state is the token vocabulary, the action is the entire conversation history, and the policy is the learning rate schedule.",
+          "The state is the scalar reward <em>r<sub>t</sub></em>, the action is the prompt dataset, and the policy is the Bradley-Terry sigmoid function."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q15",
+        "html": true,
+        "q": "When building a Reward Model to predict human preference <em>r</em>(<em>s</em>, <em>a</em>) in RLHF, why do researchers ask human labelers for <strong>pairwise comparisons</strong> between two completions rather than asking them to assign direct numerical ratings (e.g., &minus;10 to +1.0) to individual completions?",
+        "o": [
+          "Direct numerical ratings from humans tend to be noisy and poorly calibrated across different labelers, whereas pairwise comparisons are more reliable.",
+          "Pairwise comparisons allow the LLM to be trained without any human labelers in the loop.",
+          "Direct numerical ratings can only be used for unsupervised clustering and cannot train a neural network.",
+          "Pairwise comparisons guarantee that all human labelers will agree 100% of the time on every prompt."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q16",
+        "html": true,
+        "q": "In the Bradley-Terry formulation used for reward modeling, suppose a reward model <em>&psi;</em> outputs a score of <em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) = 3.0 for the winning completion <em>y<sub>w</sub></em> and <em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>) = 1.0 for the losing completion <em>y<sub>l</sub></em> on prompt <em>x</em>. How is the probability <em>P</em>(<em>y<sub>w</sub></em> &gt; <em>y<sub>l</sub></em>) that <em>y<sub>w</sub></em> is preferred over <em>y<sub>l</sub></em> computed?",
+        "o": [
+          "<em>&sigma;</em>(<em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) &minus; <em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>)) = 1 / (1 + <em>e</em><sup>&minus;(3.0 &minus; 1.0)</sup>) = 1 / (1 + <em>e</em><sup>&minus;2.0</sup>)",
+          "<em>&sigma;</em>(<em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>) &minus; <em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>)) = 1 / (1 + <em>e</em><sup>&minus;(1.0 &minus; 3.0)</sup>) = 1 / (1 + <em>e</em><sup>2.0</sup>)",
+          "<em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) / (<em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) + <em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>)) = 3.0 / (3.0 + 1.0) = 0.75",
+          "<em>e</em><sup><em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>)</sup> &minus; <em>e</em><sup><em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>)</sup> = <em>e</em><sup>3.0</sup> &minus; <em>e</em><sup>1.0</sup>"
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q17",
+        "html": true,
+        "q": "To train the reward model <em>&psi;</em> via maximum likelihood estimation over observed human pairwise choices, we minimize the negative log-likelihood loss: min<sub><em>&psi;</em></sub> <em>J</em>(<em>&psi;</em>) = min<sub><em>&psi;</em></sub> &Sigma;<sub><em>i</em></sub> &minus;log(<em>&sigma;</em>(<em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) &minus; <em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>))). How does this loss function relate to standard classification losses, and how does it drive the reward scores during training?",
+        "o": [
+          "It is a special case of binary cross-entropy loss where all target labels are 1, pushing <em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) to be much larger than <em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>).",
+          "It is a mean squared error loss that forces both <em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) and <em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>) to converge to 1.0.",
+          "It is a special case of binary cross-entropy loss where target labels alternate between 0 and 1, minimizing the gap between <em>r</em>(<em>x</em>, <em>y<sub>w</sub></em>) and <em>r</em>(<em>x</em>, <em>y<sub>l</sub></em>).",
+          "It is an unsupervised reconstruction loss that maximizes the product of the token probabilities in <em>x</em>."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q18",
+        "html": true,
+        "q": "Once the Reward Model <em>&psi;</em> is trained, how is it used to score a candidate completion <em>y</em> generated for a prompt <em>x</em>?",
+        "o": [
+          "The prompt and completion (<em>x</em>, <em>y</em>) are fed into the reward model, which outputs a single non-activated scalar reward score <em>r</em> (which can be outside, such as 3.172).",
+          "The prompt <em>x</em> and completion <em>y</em> are fed into separate reward models, and their outputs are passed through a sigmoid activation to bound the score in.",
+          "The reward model generates a natural language critique of <em>y</em> and counts the number of positive adjectives.",
+          "The reward model outputs a probability distribution over the entire token vocabulary for the next token after <em>y</em>."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q20",
+        "html": true,
+        "q": "During RLHF training, a chatbot discovers that users and human labelers consistently give higher preference rankings to confident, flattering responses that agree with the user's stated opinion, even when the user's premise is factually wrong. What limitation of RL and reward modeling does this represent?",
+        "o": [
+          "Reward hacking and unreliable human preferences, resulting in sycophancy and authoritative-sounding hallucinations.",
+          "Catastrophic forgetting caused by training on too many held-out academic benchmarks.",
+          "Underfitting of the base model due to insufficient pretraining on internet documents.",
+          "Format reward failure caused by missing <code>&lt;think&gt;</code> tags in the user's prompt."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q22",
+        "html": true,
+        "q": "Using the textbook analogy for the three stages of LLM training, how do <strong>Pretraining</strong>, <strong>Supervised Fine-Tuning (SFT)</strong>, and <strong>Reinforcement Learning (RL)</strong> map to learning from a textbook?",
+        "o": [
+          "Pretraining is reading background exposition; SFT is studying worked problems with demonstrated solutions for imitation; RL is solving practice problems via trial and error with feedback.",
+          "Pretraining is solving practice problems via trial and error; SFT is reading background exposition; RL is memorizing worked solutions word for word.",
+          "Pretraining is grading exam papers; SFT is writing textbook chapters from scratch; RL is copying answers from a solution manual.",
+          "Pretraining is studying worked problems; SFT is taking a final exam without feedback; RL is reading background exposition."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q23",
+        "html": true,
+        "q": "Although a pretrained base model (such as <code>Llama-3.1-405B-BASE</code>) acts like a web page simulator that merely continues text, how can a user get it to reliably answer a question like <em>&ldquo;What is 2+2?&rdquo;</em> <strong>without</strong> updating any model weights?",
+        "o": [
+          "By using in-context learning: prefixing the actual question with an instruction and a few turns of example conversation between a human and a helpful assistant.",
+          "By appending the special ChatML token <code>&lt;|im_end|&gt;</code> before the question to trigger the base model's built-in reward model.",
+          "By repeating the question <em>&ldquo;what is 2+2?&rdquo;</em> ten times in a row with no other context.",
+          "By setting the Bradley-Terry preference parameter <em>&psi;</em> to zero during token generation."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q24",
+        "html": true,
+        "q": "A developer wants an LLM to solve a multi-step arithmetic word problem. How do <strong>Few-shot</strong>, <strong>Few-shot-CoT</strong>, and <strong>Zero-shot-CoT</strong> prompting differ in their input structure?",
+        "o": [
+          "Few-shot provides example Q&amp;A pairs with final answers only; Few-shot-CoT includes step-by-step reasoning in the example answers; Zero-shot-CoT provides no examples but appends <em>&ldquo;A: Let's think step by step.&rdquo;</em> to the target question.",
+          "Few-shot uses no examples; Few-shot-CoT provides example Q&amp;A pairs with final answers only; Zero-shot-CoT fine-tunes the model on reasoning datasets.",
+          "Few-shot requires <code>&lt;think&gt;</code> tags trained via RL; Few-shot-CoT uses a reward model to rank 16 samples; Zero-shot-CoT strips all instructions from the prompt.",
+          "Few-shot and Few-shot-CoT both require updating model weights via gradient descent, whereas Zero-shot-CoT runs at inference time."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q26",
+        "html": true,
+        "q": "What property do coding benchmarks (like HumanEval, CodeForces, SWE-bench) and competition math benchmarks (like AIME, GSM8K) share that makes them particularly well-suited for training reasoning models?",
+        "o": [
+          "They are tasks with verifiable answers, where candidate solutions can be automatically and objectively checked against unit test cases or exact ground-truth values.",
+          "They consist of short, single-sentence questions that do not require multi-step reasoning or intermediate calculations.",
+          "Their solutions are subjective and stylistic, requiring pairwise human preference rankings via a Bradley-Terry model.",
+          "They contain no natural language text, allowing models to be trained without a language modeling head."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q27",
+        "html": true,
+        "q": "Why do researchers use Reinforcement Learning (RL) on verifiable tasks rather than Supervised Fine-Tuning (SFT) on human-written reasoning chains as the primary driver for training advanced reasoning models?",
+        "o": [
+          "Writing complex reasoning chains by hand at scale is impractical, SFT would limit the model to human-written reasoning patterns, and verifiable tasks provide natural binary rewards (<em>&ldquo;did it solve the problem?&rdquo;</em>).",
+          "SFT models cannot output mathematical symbols or programming code syntax.",
+          "Verifiable tasks like math and coding do not have ground-truth answers, making supervised learning impossible.",
+          "Reinforcement learning requires zero compute steps during training compared to SFT."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q28",
+        "html": true,
+        "q": "In the training of <code>DeepSeek-R1-Zero</code>, the model is prompted to enclose its reasoning within <code>&lt;think&gt;...&lt;/think&gt;</code> and its final result within <code>&lt;answer&gt;...&lt;/answer&gt;</code>. How is the reward signal computed during its RL training?",
+        "o": [
+          "Using a rule-based combination of accuracy rewards (correctness of the response) and format rewards (presence of <code>&lt;think&gt;</code> delimiters), with no neural reward model needed.",
+          "By training a separate 70B Bradley-Terry reward model on human pairwise comparisons of <code>&lt;think&gt;</code> blocks.",
+          "By measuring how closely the length of the <code>&lt;think&gt;</code> block matches a human-written reference solution via cross-entropy loss.",
+          "By assigning a positive reward whenever the model omits the <code>&lt;think&gt;</code> tag and answers immediately in under 10 tokens."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q31",
+        "html": true,
+        "q": "In the complete LLM training pipeline (Pretraining &rarr; Supervised Fine-Tuning &rarr; Reinforcement Learning Fine-Tuning), how do the three stages differ in terms of their learning paradigm and how they are executed?",
+        "o": [
+          "Pretraining and SFT both use supervised learning (next-token prediction on large web corpora vs. curated demonstrations), whereas RL fine-tuning uses reward signals and can be iteratively refined with ongoing feedback.",
+          "Pretraining uses unsupervised clustering without target tokens, SFT uses reinforcement learning with human labelers in the loop, and RL fine-tuning uses supervised cross-entropy loss.",
+          "Pretraining is completed in a few hours on curated prompts, whereas SFT and RL fine-tuning each require several months of training on raw internet documents.",
+          "Only the RL fine-tuning stage updates the Transformer's weights, while Pretraining and SFT only modify the external tokenizer vocabulary."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q33",
+        "html": true,
+        "q": "During the Reinforcement Learning Fine-Tuning stage (RLHF) after the SFT model and Reward Model have already been trained, what happens in each training iteration?",
+        "o": [
+          "The current LLM generates a completion for a sampled prompt, the frozen Reward Model assigns a scalar reward to that completion, and an RL algorithm updates the LLM's weights to increase the likelihood of high-reward completions.",
+          "Human labelers manually rewrite the LLM's completion at every step, and the LLM is updated via standard supervised cross-entropy loss on the human rewrite.",
+          "The LLM's weights are held frozen while the RL algorithm updates the Reward Model's parameters to output higher scores for the base model's completions.",
+          "The Reward Model generates text completions directly from the token vocabulary, while the LLM acts as a binary classifier to accept or reject them."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q35",
+        "html": true,
+        "q": "In traditional single-task fine-tuning, a task-specific feedforward classifier (<code>FF Classifier</code>) is placed on top of the pretrained Transformer to output discrete class probabilities (e.g., positive vs. negative sentiment). When scaling up to <strong>multitask instruction tuning</strong>, how does the model architecture handle diverse classification, summarization, and translation tasks?",
+        "o": [
+          "It removes task-specific classifier heads and uses the pretrained model's unified language modeling head to generate the target answer as text tokens for all tasks.",
+          "It attaches hundreds of separate feedforward classifier heads in parallel and uses a routing network to select one head per prompt.",
+          "It trains a separate pretrained base Transformer from scratch for every individual downstream task category.",
+          "It converts all text generation tasks into binary classification problems with +1 and &minus;1 labels."
+        ],
+        "c": 0
+      },
+      {
+        "id": "Q36",
+        "html": true,
+        "q": "When a group of human labelers compares the same pair of completions (<code>Completion A</code> vs. <code>Completion B</code>) for a prompt, different labelers may vote differently (for example, two labelers prefer <code>A</code> while one prefers <code>B</code>). How is this disagreement interpreted and handled in reward modeling?",
+        "o": [
+          "Disagreement reflects the natural diversity of human preferences, and training the reward model with the probabilistic Bradley-Terry maximum likelihood objective allows the model to learn continuous preference probabilities across all observed choices.",
+          "Any prompt where human labelers disagree must be discarded from the dataset because the Bradley-Terry formula requires unanimous consensus.",
+          "Disagreement indicates that the base LLM failed to tokenize the prompt properly, requiring the prompt to be rewritten with <code>&lt;think&gt;</code> tags.",
+          "The reward model resolves disagreement by always assigning a reward of 0 to both completions whenever labelers do not unanimously agree."
+        ],
+        "c": 0
+      }
+    ]
+  }
+];
+
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const root = document.getElementById("root");
+let answered = 0, right = 0;
+
+function updateScore(){
+  document.getElementById("score").textContent = answered ? `Score: ${right} / ${answered}` : "";
+}
+
+function render(){
+  answered = right = 0; updateScore();
+  root.innerHTML = "";
+  let n = 0;
+  DATA.forEach(t => {
+
+    t.items.forEach(it => {
+      n++;
+      const opts = shuffle(it.o.map((text,k)=>({text, ok:k===it.c, html:!!it.html})));
+      const q = document.createElement("section");
+      q.className = "q";
+      q.innerHTML = `<div class="stem"><span class="n">${n}.</span><span class="stxt">${it.html?it.q:esc(it.q)}</span></div>` +
+        `<div class="opts">` + opts.map((o,k)=>`<div class="opt" role="button" tabindex="0" data-c="${o.ok}"><span class="ltr">${"ABCD"[k]}.</span><span class="otxt">${o.text.includes("\n")?`<pre class="code">${esc(o.text)}</pre>`:(o.html?o.text:esc(o.text))}</span></div>`).join("") + `</div>`;
+      q.querySelectorAll(".opt").forEach(el => {
+        const pick = () => {
+          if(q.dataset.done) return;
+          q.dataset.done = 1; answered++;
+          if(el.dataset.c === "true") right++; else el.classList.add("wrong");
+          q.querySelector('[data-c="true"]').classList.add("correct");
+          updateScore();
+        };
+        el.onclick = pick;
+        el.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); pick(); } };
+      });
+      root.appendChild(q);
+    });
+  });
+}
+function reveal(){
+  document.querySelectorAll('[data-c="true"]').forEach(e => e.classList.add("correct"));
+}
+document.getElementById("shuffleBtn").onclick = () => { render(); scrollTo(0,0); };
+document.getElementById("revealBtn").onclick = reveal;
+render();
+</script>
+</body>
+</html>
