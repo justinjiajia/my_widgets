@@ -1,0 +1,2261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Python key= Sorting Visualizer</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --muted: #64748b;
+
+      /* Diagram semantic colors matching the source illustration */
+      --str-color: #991b1b;
+      --str-bg: #fef2f2;
+      --str-border: #fecaca;
+      --int-color: #0f766e;
+      --int-bg: #f0fdfa;
+      --int-border: #99f6e4;
+      --bool-color: #15803d;
+      --bool-bg: #f0fdf4;
+      --bool-border: #bbf7d0;
+
+      --fn-blue: #1d4ed8;
+      --transient-blue: #0284c7;
+      --transient-bg: #f0f9ff;
+      --note-magenta: #c026d3;
+
+      --brand: #1d4ed8;
+      --brand-hover: #1e40af;
+      --brand-ink: #ffffff;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 4px 20px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 16px 36px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .title-group p {
+      margin: 4px 0 0;
+      font-size: 0.925rem;
+      color: var(--muted);
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Key function dropdown */
+    .key-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 4px 10px 4px 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .key-picker label {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #7c3aed;
+      user-select: none;
+    }
+
+    .key-select {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--fn-blue);
+      background: transparent;
+      border: none;
+      padding: 4px 2px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .key-picker:focus-within {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    /* Mode toggle: sorted() vs list.sort() */
+    .mode-switch {
+      display: inline-flex;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: #475569;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .mode-btn:hover {
+      color: var(--ink);
+    }
+
+    .mode-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--fn-blue);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+
+    .mode-btn:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    /* Assignment line: items = [...] */
+    .assign-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .assign-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .assign-prefix {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .assign-eq {
+      color: #7c3aed;
+      font-weight: 600;
+    }
+
+    .assign-input {
+      flex: 1 1 280px;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      color: var(--ink);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .assign-input:focus {
+      background: var(--surface);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    .assign-input.is-invalid {
+      border-color: var(--str-color);
+      background: var(--str-bg);
+    }
+
+    .assign-apply {
+      padding: 8px 14px;
+      font-size: 0.85rem;
+    }
+
+    .assign-error {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--str-color);
+      display: none;
+    }
+
+    .assign-error.visible {
+      display: block;
+    }
+
+    /* Main card */
+    .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    /* Code expression bar */
+    .code-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .code-snippet {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+
+    .code-fn {
+      color: var(--fn-blue);
+      font-weight: 700;
+    }
+
+    .code-kw {
+      color: #7c3aed;
+      font-weight: 600;
+    }
+
+    .code-muted {
+      color: var(--muted);
+    }
+
+    /* Step pills */
+    .step-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .step-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .step-pill.active {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: var(--fn-blue);
+    }
+
+    .step-pill.done {
+      background: #f0fdf4;
+      border-color: #86efac;
+      color: #15803d;
+    }
+
+    .step-pill:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .step-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Diagram stage */
+    .diagram-stage {
+      position: relative;
+      padding: 32px 24px 28px;
+      overflow-x: auto;
+    }
+
+    .diagram-inner {
+      position: relative;
+      min-width: 740px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* SVG overlay for dynamic arrows */
+    .connector-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 2;
+    }
+
+    .arrow-line {
+      fill: none;
+      stroke: #94a3b8;
+      stroke-width: 2;
+      stroke-dasharray: 6 5;
+      opacity: 0;
+      transition: opacity 0.35s ease, stroke 0.25s ease;
+    }
+
+    .arrow-line.visible {
+      opacity: 1;
+    }
+
+    .arrow-line.active {
+      stroke: var(--fn-blue);
+      stroke-width: 2.5;
+    }
+
+    .arrow-line.faded {
+      opacity: 0.14;
+    }
+
+    .sort-path {
+      fill: none;
+      stroke: var(--transient-blue);
+      stroke-width: 2.25;
+      stroke-linecap: round;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .sort-path.visible {
+      opacity: 0.9;
+    }
+
+    .sort-path.faded {
+      opacity: 0;
+    }
+
+    /* 3-column band layout: Left Note | Center List/Box | Right Note */
+    .band {
+      display: grid;
+      grid-template-columns: 185px minmax(0, 1fr) 155px;
+      align-items: center;
+      gap: 18px;
+      position: relative;
+      z-index: 3;
+    }
+
+    .note-left {
+      font-size: 0.875rem;
+      font-weight: 700;
+      line-height: 1.38;
+      color: var(--note-magenta);
+      text-align: left;
+      transition: opacity 0.35s ease;
+    }
+
+    .note-left.muted-note {
+      opacity: 0.22;
+    }
+
+    .note-right {
+      font-size: 0.85rem;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--transient-blue);
+      text-align: left;
+      transition: opacity 0.35s ease;
+    }
+
+    .note-right.muted-note {
+      opacity: 0.22;
+    }
+
+    .note-sub {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* List container */
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      transition: opacity 0.35s ease;
+    }
+
+    .bracket {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 500;
+      color: #334155;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .bracket-open {
+      margin-right: 6px;
+    }
+
+    .bracket-close {
+      margin-left: 6px;
+    }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.85fr 0.65fr 0.85fr;
+      align-items: center;
+      width: 100%;
+      gap: 4px;
+    }
+
+    .slot-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 44px;
+    }
+
+    .comma {
+      position: absolute;
+      right: -2px;
+      bottom: 8px;
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      color: #475569;
+      user-select: none;
+    }
+
+    /* Value tokens */
+    .token {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      background: transparent;
+      white-space: nowrap;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  background 0.25s ease,
+                  border-color 0.25s ease,
+                  box-shadow 0.25s ease,
+                  opacity 0.3s ease;
+    }
+
+    .token-str {
+      color: var(--str-color);
+    }
+
+    .token-int {
+      color: var(--int-color);
+      font-weight: 500;
+    }
+
+    .token-bool {
+      color: var(--bool-color);
+      font-weight: 700;
+    }
+
+    .token.highlight-src {
+      background: #eff6ff;
+      border-color: var(--fn-blue);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+      transform: translateY(-2px);
+    }
+
+    .token.highlight-pick {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+      transform: scale(1.05);
+    }
+
+    /* Middle transform band with str( ) badges */
+    .transform-band {
+      min-height: 78px;
+    }
+
+    .fn-slots {
+      padding: 0 26px;
+    }
+
+    .fn-badge {
+      font-family: var(--font-mono);
+      font-size: 0.98rem;
+      background: var(--surface);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.25s ease, background 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .fn-badge.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .fn-badge.active {
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+
+    .fn-badge.faded {
+      opacity: 0.18;
+    }
+
+    .fn-badge.fn-long {
+      font-size: 0.8rem;
+      padding: 3px 6px;
+    }
+
+    .fn-name {
+      color: var(--fn-blue);
+      font-weight: 700;
+    }
+
+    .fn-paren {
+      color: #64748b;
+    }
+
+    /* Comparison keys dashed box */
+    .keys-box {
+      position: relative;
+      border: 2px dashed var(--transient-blue);
+      border-radius: var(--radius-md);
+      background: var(--transient-bg);
+      padding: 12px 26px;
+      transition: opacity 0.55s ease, transform 0.55s ease, border-color 0.4s ease, background 0.4s ease;
+    }
+
+    .keys-box.hidden-box {
+      opacity: 0.18;
+      border-color: #cbd5e1;
+      background: var(--surface-subtle);
+    }
+
+    .keys-box.dropped {
+      opacity: 0.32;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      transform: scale(0.985);
+    }
+
+    .keys-box .token {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+
+    .keys-box .token.revealed {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .keys-box .token.highlight-key {
+      background: #ffffff;
+      border-color: var(--transient-blue);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+      transform: scale(1.06);
+    }
+
+    .keys-box .token.consumed {
+      opacity: 0.45;
+    }
+
+    .keys-box.dropped .token {
+      opacity: 0.22;
+      text-decoration: line-through;
+      text-decoration-color: #94a3b8;
+    }
+
+    .key-rank {
+      position: absolute;
+      top: -10px;
+      right: 4px;
+      font-family: var(--font-sans);
+      font-size: 0.68rem;
+      font-weight: 700;
+      background: var(--transient-blue);
+      color: #ffffff;
+      padding: 1px 6px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .key-rank.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .keys-box.dropped .key-rank {
+      opacity: 0;
+    }
+
+    .dropped-pill {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+
+    .keys-box.dropped .dropped-pill {
+      opacity: 1;
+    }
+
+    .dropped-pill span {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #475569;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Spacer band between keys box and output row (for sort arrows) */
+    .sort-gap-band {
+      min-height: 64px;
+    }
+
+    .order-hint {
+      justify-self: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--transient-blue);
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #bae6fd;
+      padding: 3px 12px;
+      border-radius: 999px;
+      position: relative;
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .order-hint.visible {
+      opacity: 1;
+    }
+
+    .order-hint.faded {
+      opacity: 0;
+    }
+
+    /* Output row */
+    .output-list-row {
+      border: 1.5px solid transparent;
+      background: transparent;
+      transition: background 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
+    }
+
+    .output-list-row.waiting {
+      opacity: 0.28;
+    }
+
+    .output-list-row.complete {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .output-slots-grid {
+      display: grid;
+      grid-template-columns: 0.65fr 1.85fr 1.05fr 0.85fr;
+      align-items: center;
+      width: 100%;
+      gap: 4px;
+    }
+
+    .output-slot-placeholder {
+      width: 36px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1.5px dashed #cbd5e1;
+      transition: opacity 0.25s ease;
+    }
+
+    .output-token {
+      position: absolute;
+      opacity: 0;
+      transform: translateY(-14px) scale(0.92);
+    }
+
+    .output-token.placed {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .output-token.just-placed {
+      background: #f0fdf4;
+      border-color: #86efac;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.14);
+    }
+
+    /* Footer controls & explanation */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 24px;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--border);
+    }
+
+    .status-text {
+      flex: 1 1 320px;
+      font-size: 0.9rem;
+      color: #334155;
+      margin: 0;
+    }
+
+    .status-text code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.1s ease, opacity 0.16s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: var(--brand-ink);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    /* key=None comparison section */
+    .none-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .none-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 16px 24px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .none-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .none-header h2 code {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      color: var(--fn-blue);
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .none-tag {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .none-body {
+      padding: 20px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .none-intro {
+      margin: 0;
+      font-size: 0.92rem;
+      color: #334155;
+    }
+
+    .none-intro code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .none-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .none-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .none-box-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .none-code {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .none-box.is-error {
+      background: var(--str-bg);
+      border-color: var(--str-border);
+    }
+
+    .none-box.is-error .none-box-label {
+      color: var(--str-color);
+    }
+
+    .none-error-msg {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--str-color);
+      word-break: break-word;
+    }
+
+    .none-box.is-ok {
+      background: var(--bool-bg);
+      border-color: var(--bool-border);
+    }
+
+    .none-box.is-ok .none-box-label {
+      color: var(--bool-color);
+    }
+
+    .none-note {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .none-note code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    @media (max-width: 820px) {
+      .page {
+        padding: 16px 12px 24px;
+      }
+      .code-bar,
+      .controls-bar,
+      .none-header,
+      .none-body {
+        padding: 14px 16px;
+      }
+      .diagram-stage {
+        padding: 20px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div class="title-group">
+        <h1>How Python&rsquo;s <code>key</code> Parameter Sorts a List</h1>
+        <p>Step through key generation, ordering by comparison keys, and dropping transient keys.</p>
+      </div>
+      <div class="header-controls">
+        <div class="key-picker">
+          <label for="key-select">key=</label>
+          <select id="key-select" class="key-select" aria-label="Select key function">
+            <option value="str" selected>str</option>
+            <option value="len">len</option>
+            <option value="abs">abs</option>
+            <option value="str.capitalize">str.capitalize</option>
+          </select>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Sorting function or method">
+          <button type="button" class="mode-btn" id="mode-sorted" aria-pressed="true">sorted(..., key=str)</button>
+          <button type="button" class="mode-btn" id="mode-method" aria-pressed="false">list.sort(key=str)</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="assign-bar" aria-label="List assignment">
+      <div class="assign-row">
+        <label class="assign-prefix" for="items-input">items <span class="assign-eq">=</span></label>
+        <input
+          type="text"
+          id="items-input"
+          class="assign-input"
+          value="['Charles', 'Business Analyst', 9, True]"
+          spellcheck="false"
+          autocomplete="off"
+          aria-describedby="items-error"
+        />
+        <button type="button" class="btn btn-secondary assign-apply" id="items-apply-btn">Apply</button>
+      </div>
+      <p class="assign-error" id="items-error" role="alert"></p>
+    </section>
+
+    <section class="stage-card" aria-label="Interactive sorting diagram">
+      <div class="code-bar">
+        <div class="code-snippet" id="code-expression" aria-live="polite">
+          <span class="code-fn">sorted</span><span>(items,&nbsp;</span><span class="code-kw">key</span><span>=</span><span class="code-fn">str</span><span>)</span>
+        </div>
+        <nav class="step-pills" aria-label="Animation steps">
+          <button type="button" class="step-pill active" id="pill-0" data-step="0">
+            <span class="step-dot"></span>Original
+          </button>
+          <button type="button" class="step-pill" id="pill-1" data-step="1">
+            <span class="step-dot"></span>1. Generate Keys
+          </button>
+          <button type="button" class="step-pill" id="pill-2" data-step="2">
+            <span class="step-dot"></span>2. Sort &amp; Drop Keys
+          </button>
+        </nav>
+      </div>
+
+      <div class="diagram-stage" id="diagram-stage">
+        <div class="diagram-inner" id="diagram-inner">
+          <!-- Dynamic SVG connectors -->
+          <svg class="connector-svg" id="connector-svg" aria-hidden="true">
+            <defs>
+              <marker id="arrowhead-gray" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </marker>
+              <marker id="arrowhead-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </marker>
+              <marker id="arrowhead-sky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </marker>
+            </defs>
+            <g id="step1-arrows"></g>
+            <g id="step2-arrows"></g>
+          </svg>
+
+          <!-- Band 1: Original source list -->
+          <div class="band">
+            <div class="note-left" id="source-note">
+              Original list
+              <span class="note-sub" id="source-note-sub">Mixed types: str, int, bool</span>
+            </div>
+            <div class="list-row">
+              <span class="bracket bracket-open">[</span>
+              <div class="slots-grid" id="src-slots-grid">
+                <div class="slot-cell">
+                  <span class="token token-str" id="src-0">'Charles'</span>
+                  <span class="comma">,</span>
+                </div>
+                <div class="slot-cell">
+                  <span class="token token-str" id="src-1">'Business Analyst'</span>
+                  <span class="comma">,</span>
+                </div>
+                <div class="slot-cell">
+                  <span class="token token-int" id="src-2">9</span>
+                  <span class="comma">,</span>
+                </div>
+                <div class="slot-cell">
+                  <span class="token token-bool" id="src-3">True</span>
+                </div>
+              </div>
+              <span class="bracket bracket-close">]</span>
+            </div>
+            <div class="note-right"></div>
+          </div>
+
+          <!-- Band 2: str( ) function application -->
+          <div class="band transform-band">
+            <div></div>
+            <div class="slots-grid fn-slots" id="fn-slots-grid">
+              <div class="slot-cell">
+                <span class="fn-badge" id="fn-0"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
+              </div>
+              <div class="slot-cell">
+                <span class="fn-badge" id="fn-1"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
+              </div>
+              <div class="slot-cell">
+                <span class="fn-badge" id="fn-2"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
+              </div>
+              <div class="slot-cell">
+                <span class="fn-badge" id="fn-3"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
+              </div>
+            </div>
+            <div></div>
+          </div>
+
+          <!-- Band 3: Latent comparison keys -->
+          <div class="band">
+            <div class="note-left muted-note" id="keys-note-left">
+              Latent comparison keys to determine the order of original values
+            </div>
+            <div class="keys-box hidden-box" id="keys-box">
+              <div class="slots-grid" id="keys-slots-grid">
+                <div class="slot-cell">
+                  <span class="token token-str" id="key-0">'Charles'</span>
+                  <span class="key-rank" id="rank-0">#3</span>
+                </div>
+                <div class="slot-cell">
+                  <span class="token token-str" id="key-1">'Business Analyst'</span>
+                  <span class="key-rank" id="rank-1">#2</span>
+                </div>
+                <div class="slot-cell">
+                  <span class="token token-str" id="key-2">'9'</span>
+                  <span class="key-rank" id="rank-2">#1</span>
+                </div>
+                <div class="slot-cell">
+                  <span class="token token-str" id="key-3">'True'</span>
+                  <span class="key-rank" id="rank-3">#4</span>
+                </div>
+              </div>
+              <div class="dropped-pill" aria-hidden="true">
+                <span>Intermediate keys dropped</span>
+              </div>
+            </div>
+            <div class="note-right muted-note" id="keys-note-right">
+              Transient intermediate values
+            </div>
+          </div>
+
+          <!-- Band 4: Gap for sorting arrows & lexicographical order caption -->
+          <div class="band sort-gap-band">
+            <div></div>
+            <div class="order-hint" id="order-hint">
+              '9' &lt; 'Business Analyst' &lt; 'Charles' &lt; 'True'
+            </div>
+            <div></div>
+          </div>
+
+          <!-- Band 5: Sorted output list -->
+          <div class="band">
+            <div class="note-left muted-note" id="output-note-left">
+              Original values sorted in new order
+              <span class="note-sub" id="output-note-sub">Returned as a new list</span>
+            </div>
+            <div class="list-row output-list-row waiting" id="output-list-row">
+              <span class="bracket bracket-open">[</span>
+              <div class="output-slots-grid" id="output-slots-grid">
+                <div class="slot-cell" id="out-cell-0">
+                  <span class="output-slot-placeholder" id="placeholder-0"></span>
+                  <span class="token token-int output-token" id="out-0">9</span>
+                  <span class="comma">,</span>
+                </div>
+                <div class="slot-cell" id="out-cell-1">
+                  <span class="output-slot-placeholder" id="placeholder-1"></span>
+                  <span class="token token-str output-token" id="out-1">'Business Analyst'</span>
+                  <span class="comma">,</span>
+                </div>
+                <div class="slot-cell" id="out-cell-2">
+                  <span class="output-slot-placeholder" id="placeholder-2"></span>
+                  <span class="token token-str output-token" id="out-2">'Charles'</span>
+                  <span class="comma">,</span>
+                </div>
+                <div class="slot-cell" id="out-cell-3">
+                  <span class="output-slot-placeholder" id="placeholder-3"></span>
+                  <span class="token token-bool output-token" id="out-3">True</span>
+                </div>
+              </div>
+              <span class="bracket bracket-close">]</span>
+            </div>
+            <div class="note-right"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <p class="status-text" id="status-text" aria-live="polite">
+          Ready: click <strong>Step 1: Apply key=str</strong> to generate a comparison key for each item.
+        </p>
+        <div class="btn-group">
+          <button type="button" class="btn btn-secondary" id="reset-btn" disabled>Reset</button>
+          <button type="button" class="btn btn-primary" id="next-btn">Step 1: Apply key=str &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="none-card" aria-label="What happens when key is None">
+      <div class="none-header">
+        <h2>What happens when <code>key=None</code>?</h2>
+        <span class="none-tag">Default behavior</span>
+      </div>
+      <div class="none-body">
+        <p class="none-intro">
+          When <code>key=None</code> (the default if <code>key</code> is omitted), Python skips Step 1 completely&mdash;no transient comparison keys are generated, and the original items are compared directly using <code>&lt;</code>.
+        </p>
+        <div class="none-grid">
+          <div class="none-box">
+            <span class="none-box-label">Python Call</span>
+            <div class="none-code" id="none-call"></div>
+          </div>
+          <div class="none-box">
+            <span class="none-box-label">Direct Comparison (No Keys)</span>
+            <div class="none-code" id="none-compare"></div>
+          </div>
+          <div class="none-box" id="none-result-box">
+            <span class="none-box-label" id="none-result-label">Result</span>
+            <div class="none-code" id="none-result"></div>
+          </div>
+        </div>
+        <p class="none-note" id="none-note"></p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const PRESETS = {
+        str: {
+          keyFn: 'str',
+          sourceSub: 'Mixed types: str, int, bool',
+          srcCols: '1.05fr 1.85fr 0.65fr 0.85fr',
+          outCols: '0.65fr 1.85fr 1.05fr 0.85fr',
+          items: [
+            { text: "'Charles'", type: 'str', keyText: "'Charles'", keyType: 'str', rank: 3 },
+            { text: "'Business Analyst'", type: 'str', keyText: "'Business Analyst'", keyType: 'str', rank: 2 },
+            { text: "9", type: 'int', keyText: "'9'", keyType: 'str', rank: 1 },
+            { text: "True", type: 'bool', keyText: "'True'", keyType: 'str', rank: 4 }
+          ],
+          sortSequence: [
+            { origIndex: 2, outIndex: 0, keyText: "'9'", origText: "9" },
+            { origIndex: 1, outIndex: 1, keyText: "'Business Analyst'", origText: "'Business Analyst'" },
+            { origIndex: 0, outIndex: 2, keyText: "'Charles'", origText: "'Charles'" },
+            { origIndex: 3, outIndex: 3, keyText: "'True'", origText: "True" }
+          ],
+          orderHintText: "'9' < 'Business Analyst' < 'Charles' < 'True'",
+          keysSummary: "'Charles', 'Business Analyst', '9', 'True'",
+          outputListText: "[9, 'Business Analyst', 'Charles', True]",
+          preserveNote: 'Original types are preserved.',
+          noneBehavior: {
+            isError: true,
+            compareHtml: '<span class="token-int">9</span> &lt; <span class="token-str">\'Business Analyst\'</span> <span class="code-muted">&rarr; invalid</span>',
+            resultText: "TypeError: '<' not supported between instances of 'int' and 'str'",
+            noteHtml: 'Because this list mixes incompatible types (<code>str</code> and <code>int</code>), direct comparison fails unless a <code>key</code> function such as <code>key=str</code> maps them to a comparable type.'
+          }
+        },
+        len: {
+          keyFn: 'len',
+          sourceSub: 'Strings of different lengths',
+          srcCols: '0.85fr 0.75fr 0.95fr 1.45fr',
+          outCols: '0.75fr 0.85fr 0.95fr 1.45fr',
+          items: [
+            { text: "'pear'", type: 'str', keyText: "4", keyType: 'int', rank: 2 },
+            { text: "'fig'", type: 'str', keyText: "3", keyType: 'int', rank: 1 },
+            { text: "'grape'", type: 'str', keyText: "5", keyType: 'int', rank: 3 },
+            { text: "'watermelon'", type: 'str', keyText: "10", keyType: 'int', rank: 4 }
+          ],
+          sortSequence: [
+            { origIndex: 1, outIndex: 0, keyText: "3", origText: "'fig'" },
+            { origIndex: 0, outIndex: 1, keyText: "4", origText: "'pear'" },
+            { origIndex: 2, outIndex: 2, keyText: "5", origText: "'grape'" },
+            { origIndex: 3, outIndex: 3, keyText: "10", origText: "'watermelon'" }
+          ],
+          orderHintText: "3 < 4 < 5 < 10",
+          keysSummary: "4, 3, 5, 10",
+          outputListText: "['fig', 'pear', 'grape', 'watermelon']",
+          preserveNote: 'Original strings are preserved.',
+          noneBehavior: {
+            isError: false,
+            compareHtml: '<span class="token-str">\'fig\'</span> &lt; <span class="token-str">\'grape\'</span> &lt; <span class="token-str">\'pear\'</span> &lt; <span class="token-str">\'watermelon\'</span>',
+            resultHtml: '[<span class="token-str">\'fig\'</span>, <span class="token-str">\'grape\'</span>, <span class="token-str">\'pear\'</span>, <span class="token-str">\'watermelon\'</span>]',
+            noteHtml: 'Strings are compared alphabetically instead of by length, so <code>\'grape\'</code> (5 chars) comes before <code>\'pear\'</code> (4 chars).'
+          }
+        },
+        abs: {
+          keyFn: 'abs',
+          sourceSub: 'Positive & negative integers',
+          srcCols: '1fr 1fr 1fr 1fr',
+          outCols: '1fr 1fr 1fr 1fr',
+          items: [
+            { text: "-10", type: 'int', keyText: "10", keyType: 'int', rank: 4 },
+            { text: "3", type: 'int', keyText: "3", keyType: 'int', rank: 2 },
+            { text: "-1", type: 'int', keyText: "1", keyType: 'int', rank: 1 },
+            { text: "7", type: 'int', keyText: "7", keyType: 'int', rank: 3 }
+          ],
+          sortSequence: [
+            { origIndex: 2, outIndex: 0, keyText: "1", origText: "-1" },
+            { origIndex: 1, outIndex: 1, keyText: "3", origText: "3" },
+            { origIndex: 3, outIndex: 2, keyText: "7", origText: "7" },
+            { origIndex: 0, outIndex: 3, keyText: "10", origText: "-10" }
+          ],
+          orderHintText: "1 < 3 < 7 < 10",
+          keysSummary: "10, 3, 1, 7",
+          outputListText: "[-1, 3, 7, -10]",
+          preserveNote: 'Original signed values are preserved.',
+          noneBehavior: {
+            isError: false,
+            compareHtml: '<span class="token-int">-10</span> &lt; <span class="token-int">-1</span> &lt; <span class="token-int">3</span> &lt; <span class="token-int">7</span>',
+            resultHtml: '[<span class="token-int">-10</span>, <span class="token-int">-1</span>, <span class="token-int">3</span>, <span class="token-int">7</span>]',
+            noteHtml: 'Numbers are compared by their signed numeric value rather than magnitude, placing <code>-10</code> first instead of last.'
+          }
+        },
+        'str.capitalize': {
+          keyFn: 'str.capitalize',
+          sourceSub: 'Mixed-case strings',
+          srcCols: '1fr 1fr 1fr 1fr',
+          outCols: '1fr 1fr 1fr 1fr',
+          items: [
+            { text: "'cherry'", type: 'str', keyText: "'Cherry'", keyType: 'str', rank: 3 },
+            { text: "'Banana'", type: 'str', keyText: "'Banana'", keyType: 'str', rank: 2 },
+            { text: "'apple'", type: 'str', keyText: "'Apple'", keyType: 'str', rank: 1 },
+            { text: "'Date'", type: 'str', keyText: "'Date'", keyType: 'str', rank: 4 }
+          ],
+          sortSequence: [
+            { origIndex: 2, outIndex: 0, keyText: "'Apple'", origText: "'apple'" },
+            { origIndex: 1, outIndex: 1, keyText: "'Banana'", origText: "'Banana'" },
+            { origIndex: 0, outIndex: 2, keyText: "'Cherry'", origText: "'cherry'" },
+            { origIndex: 3, outIndex: 3, keyText: "'Date'", origText: "'Date'" }
+          ],
+          orderHintText: "'Apple' < 'Banana' < 'Cherry' < 'Date'",
+          keysSummary: "'Cherry', 'Banana', 'Apple', 'Date'",
+          outputListText: "['apple', 'Banana', 'cherry', 'Date']",
+          preserveNote: 'Original letter casing is preserved.',
+          noneBehavior: {
+            isError: false,
+            compareHtml: '<span class="token-str">\'Banana\'</span> &lt; <span class="token-str">\'Date\'</span> &lt; <span class="token-str">\'apple\'</span> &lt; <span class="token-str">\'cherry\'</span>',
+            resultHtml: '[<span class="token-str">\'Banana\'</span>, <span class="token-str">\'Date\'</span>, <span class="token-str">\'apple\'</span>, <span class="token-str">\'cherry\'</span>]',
+            noteHtml: 'Direct string comparison uses Unicode code points, so all uppercase letters (<code>\'B\'</code>, <code>\'D\'</code>) sort before lowercase letters (<code>\'a\'</code>, <code>\'c\'</code>).'
+          }
+        }
+      };
+
+      let activePresetKey = 'str';
+      let activeState = null;
+      let currentStep = 0; // 0 = initial, 1 = keys generated, 2 = sorted & keys dropped
+      let mode = 'sorted'; // 'sorted' | 'method'
+      let timers = [];
+      let isAnimating = false;
+
+      // DOM refs
+      const diagramInner = document.getElementById('diagram-inner');
+      const step1ArrowsGroup = document.getElementById('step1-arrows');
+      const step2ArrowsGroup = document.getElementById('step2-arrows');
+
+      const keySelect = document.getElementById('key-select');
+      const itemsInput = document.getElementById('items-input');
+      const itemsApplyBtn = document.getElementById('items-apply-btn');
+      const itemsError = document.getElementById('items-error');
+      const modeSortedBtn = document.getElementById('mode-sorted');
+      const modeMethodBtn = document.getElementById('mode-method');
+      const codeExpression = document.getElementById('code-expression');
+      const sourceNoteSub = document.getElementById('source-note-sub');
+      const outputNoteSub = document.getElementById('output-note-sub');
+
+      const srcSlotsGrid = document.getElementById('src-slots-grid');
+      const fnSlotsGrid = document.getElementById('fn-slots-grid');
+      const keysSlotsGrid = document.getElementById('keys-slots-grid');
+      const outputSlotsGrid = document.getElementById('output-slots-grid');
+
+      const keysBox = document.getElementById('keys-box');
+      const keysNoteLeft = document.getElementById('keys-note-left');
+      const keysNoteRight = document.getElementById('keys-note-right');
+      const orderHint = document.getElementById('order-hint');
+      const outputNoteLeft = document.getElementById('output-note-left');
+      const outputListRow = document.getElementById('output-list-row');
+
+      const statusText = document.getElementById('status-text');
+      const nextBtn = document.getElementById('next-btn');
+      const resetBtn = document.getElementById('reset-btn');
+      const noneCallEl = document.getElementById('none-call');
+      const noneCompareEl = document.getElementById('none-compare');
+      const noneResultBox = document.getElementById('none-result-box');
+      const noneResultLabel = document.getElementById('none-result-label');
+      const noneResultEl = document.getElementById('none-result');
+      const noneNoteEl = document.getElementById('none-note');
+      const pills = [
+        document.getElementById('pill-0'),
+        document.getElementById('pill-1'),
+        document.getElementById('pill-2')
+      ];
+
+      let srcTokens = [];
+      let fnBadges = [];
+      let keyTokens = [];
+      let keyRanks = [];
+      let outTokens = [];
+      let outCells = [];
+      let placeholders = [];
+
+      let step1Lines = [];
+      let step2Paths = [];
+
+      function getPreset() {
+        return activeState || PRESETS[activePresetKey];
+      }
+
+      function formatPresetInputList(preset) {
+        return '[' + preset.items.map(it => it.text).join(', ') + ']';
+      }
+
+      function clearInputError() {
+        itemsInput.classList.remove('is-invalid');
+        itemsError.textContent = '';
+        itemsError.classList.remove('visible');
+      }
+
+      function showInputError(msg) {
+        itemsInput.classList.add('is-invalid');
+        itemsError.textContent = msg;
+        itemsError.classList.add('visible');
+      }
+
+      function parsePythonListLiteral(rawText) {
+        const s = rawText.trim();
+        if (!s.startsWith('[') || !s.endsWith(']')) {
+          return { error: "SyntaxError: list must be enclosed in square brackets, e.g. ['a', 'b', 'c']" };
+        }
+        const inner = s.slice(1, -1).trim();
+        if (!inner) {
+          return { error: 'Please enter at least 1 item in the list.' };
+        }
+
+        // Split top-level comma-separated tokens respecting single/double quotes
+        const rawTokens = [];
+        let buf = '';
+        let quote = null;
+        let escaped = false;
+
+        for (let i = 0; i < inner.length; i++) {
+          const ch = inner[i];
+          if (quote) {
+            buf += ch;
+            if (escaped) {
+              escaped = false;
+            } else if (ch === '\\') {
+              escaped = true;
+            } else if (ch === quote) {
+              quote = null;
+            }
+          } else {
+            if (ch === "'" || ch === '"') {
+              quote = ch;
+              buf += ch;
+            } else if (ch === ',') {
+              rawTokens.push(buf.trim());
+              buf = '';
+            } else {
+              buf += ch;
+            }
+          }
+        }
+        if (quote) {
+          return { error: 'SyntaxError: unterminated string literal.' };
+        }
+        if (buf.trim() !== '') {
+          rawTokens.push(buf.trim());
+        }
+        if (rawTokens.some(t => t === '')) {
+          return { error: 'SyntaxError: empty element between commas.' };
+        }
+        if (rawTokens.length > 8) {
+          return { error: 'Please enter at most 8 items so the diagram stays readable.' };
+        }
+
+        const parsed = [];
+        for (const tok of rawTokens) {
+          if (
+            (tok.startsWith("'") && tok.endsWith("'") && tok.length >= 2) ||
+            (tok.startsWith('"') && tok.endsWith('"') && tok.length >= 2)
+          ) {
+            const q = tok[0];
+            let val = '';
+            for (let i = 1; i < tok.length - 1; i++) {
+              if (tok[i] === '\\' && i + 1 < tok.length - 1) {
+                const next = tok[i + 1];
+                if (next === 'n') val += '\n';
+                else if (next === 't') val += '\t';
+                else val += next;
+                i++;
+              } else {
+                val += tok[i];
+              }
+            }
+            const display = q === '"' ? `"${val.replace(/"/g, '\\"')}"` : `'${val.replace(/'/g, "\\'")}'`;
+            parsed.push({ text: display, type: 'str', pyType: 'str', value: val });
+          } else if (tok === 'True' || tok === 'False') {
+            parsed.push({ text: tok, type: 'bool', pyType: 'bool', value: tok === 'True' });
+          } else if (tok === 'None') {
+            parsed.push({ text: 'None', type: 'bool', pyType: 'NoneType', value: null });
+          } else if (/^[+-]?\d+$/.test(tok)) {
+            const num = parseInt(tok, 10);
+            parsed.push({ text: String(num), type: 'int', pyType: 'int', value: num });
+          } else if (/^[+-]?(\d+\.\d*|\.\d+)$/.test(tok)) {
+            const num = parseFloat(tok);
+            parsed.push({ text: String(num), type: 'int', pyType: 'float', value: num });
+          } else {
+            return { error: `SyntaxError: unsupported literal ${tok} (use strings in quotes, numbers, True, False, or None).` };
+          }
+        }
+        return { items: parsed };
+      }
+
+      function pyStr(item) {
+        if (item.pyType === 'str') return item.value;
+        if (item.pyType === 'bool') return item.value ? 'True' : 'False';
+        if (item.pyType === 'NoneType') return 'None';
+        return String(item.value);
+      }
+
+      function computeColWeights(textList) {
+        return textList
+          .map(t => Math.max(0.65, Math.min(2.2, (t.length + 2) / 9)).toFixed(2) + 'fr')
+          .join(' ');
+      }
+
+      function comparePyValues(a, b) {
+        if (typeof a === 'string' && typeof b === 'string') {
+          return a < b ? -1 : a > b ? 1 : 0;
+        }
+        return a - b;
+      }
+
+      function buildCustomState(keyFn, parsedItems) {
+        const computedItems = [];
+        for (const item of parsedItems) {
+          let keyVal;
+          let keyText;
+          let keyType;
+
+          if (keyFn === 'str') {
+            keyVal = pyStr(item);
+            keyText = `'${keyVal.replace(/'/g, "\\'")}'`;
+            keyType = 'str';
+          } else if (keyFn === 'len') {
+            if (item.pyType !== 'str') {
+              return { error: `TypeError: object of type '${item.pyType}' has no len()` };
+            }
+            keyVal = item.value.length;
+            keyText = String(keyVal);
+            keyType = 'int';
+          } else if (keyFn === 'abs') {
+            if (item.pyType !== 'int' && item.pyType !== 'float' && item.pyType !== 'bool') {
+              return { error: `TypeError: bad operand type for abs(): '${item.pyType}'` };
+            }
+            const numeric = item.pyType === 'bool' ? (item.value ? 1 : 0) : item.value;
+            keyVal = Math.abs(numeric);
+            keyText = String(keyVal);
+            keyType = 'int';
+          } else if (keyFn === 'str.capitalize') {
+            if (item.pyType !== 'str') {
+              return { error: `TypeError: descriptor 'capitalize' for 'str' objects doesn't apply to a '${item.pyType}' object` };
+            }
+            const v = item.value;
+            keyVal = v.length === 0 ? '' : v[0].toUpperCase() + v.slice(1).toLowerCase();
+            keyText = `'${keyVal.replace(/'/g, "\\'")}'`;
+            keyType = 'str';
+          }
+
+          computedItems.push({
+            text: item.text,
+            type: item.type,
+            pyType: item.pyType,
+            value: item.value,
+            keyVal,
+            keyText,
+            keyType,
+            rank: 0
+          });
+        }
+
+        // Stable sort by comparison key
+        const indexed = computedItems.map((it, idx) => ({ it, origIndex: idx }));
+        indexed.sort((a, b) => {
+          const cmp = comparePyValues(a.it.keyVal, b.it.keyVal);
+          return cmp !== 0 ? cmp : a.origIndex - b.origIndex;
+        });
+
+        const sortSequence = indexed.map((entry, outIndex) => {
+          computedItems[entry.origIndex].rank = outIndex + 1;
+          return {
+            origIndex: entry.origIndex,
+            outIndex,
+            keyText: entry.it.keyText,
+            origText: entry.it.text
+          };
+        });
+
+        const uniqueTypes = [...new Set(computedItems.map(it => it.pyType))];
+        const sourceSub = uniqueTypes.length > 1
+          ? 'Mixed types: ' + uniqueTypes.join(', ')
+          : 'Custom list (' + uniqueTypes[0] + ')';
+
+        // Build order hint using <= for ties and < for strict order
+        let orderHintText = '';
+        for (let i = 0; i < indexed.length; i++) {
+          if (i > 0) {
+            const cmp = comparePyValues(indexed[i - 1].it.keyVal, indexed[i].it.keyVal);
+            orderHintText += cmp === 0 ? ' = ' : ' < ';
+          }
+          orderHintText += indexed[i].it.keyText;
+        }
+
+        // Compute key=None behavior dynamically
+        const allStr = computedItems.every(it => it.pyType === 'str');
+        const allNum = computedItems.every(it => it.pyType === 'int' || it.pyType === 'float' || it.pyType === 'bool');
+        let noneBehavior;
+
+        if (computedItems.length <= 1 || allStr || allNum) {
+          const direct = computedItems.map((it, idx) => ({
+            it,
+            origIndex: idx,
+            cmpVal: allStr ? it.value : (it.pyType === 'bool' ? (it.value ? 1 : 0) : it.value)
+          }));
+          direct.sort((a, b) => {
+            const cmp = comparePyValues(a.cmpVal, b.cmpVal);
+            return cmp !== 0 ? cmp : a.origIndex - b.origIndex;
+          });
+          const compareHtml = direct
+            .map(d => `<span class="token-${d.it.type}">${escapeHtml(d.it.text)}</span>`)
+            .join(' &lt; ');
+          const resultHtml = '[' + direct
+            .map(d => `<span class="token-${d.it.type}">${escapeHtml(d.it.text)}</span>`)
+            .join(', ') + ']';
+          noneBehavior = {
+            isError: false,
+            compareHtml,
+            resultHtml,
+            noteHtml: allStr
+              ? 'Strings are compared directly by Unicode code points without applying <code>' + escapeHtml(keyFn) + '</code>.'
+              : 'Items are compared directly by their natural numeric value without applying <code>' + escapeHtml(keyFn) + '</code>.'
+          };
+        } else {
+          // Find first incompatible pair
+          let badA = computedItems[0];
+          let badB = computedItems[1];
+          for (let i = 1; i < computedItems.length; i++) {
+            const prev = computedItems[i - 1];
+            const curr = computedItems[i];
+            const pairStr = prev.pyType === 'str' && curr.pyType === 'str';
+            const pairNum =
+              (prev.pyType === 'int' || prev.pyType === 'float' || prev.pyType === 'bool') &&
+              (curr.pyType === 'int' || curr.pyType === 'float' || curr.pyType === 'bool');
+            if (!pairStr && !pairNum) {
+              badA = curr;
+              badB = prev;
+              break;
+            }
+          }
+          noneBehavior = {
+            isError: true,
+            compareHtml: `<span class="token-${badA.type}">${escapeHtml(badA.text)}</span> &lt; <span class="token-${badB.type}">${escapeHtml(badB.text)}</span> <span class="code-muted">&rarr; invalid</span>`,
+            resultText: `TypeError: '<' not supported between instances of '${badA.pyType}' and '${badB.pyType}'`,
+            noteHtml: `Because this list mixes incompatible types (<code>${escapeHtml(badB.pyType)}</code> and <code>${escapeHtml(badA.pyType)}</code>), direct comparison fails unless a <code>key</code> function maps them to a comparable type.`
+          };
+        }
+
+        return {
+          state: {
+            keyFn,
+            sourceSub,
+            srcCols: computeColWeights(computedItems.map(it => it.text)),
+            outCols: computeColWeights(indexed.map(e => e.it.text)),
+            items: computedItems,
+            sortSequence,
+            orderHintText,
+            keysSummary: computedItems.map(it => it.keyText).join(', '),
+            outputListText: '[' + indexed.map(e => e.it.text).join(', ') + ']',
+            preserveNote: 'Original values and types are preserved.',
+            noneBehavior
+          }
+        };
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function schedule(fn, delay) {
+        const id = setTimeout(fn, delay);
+        timers.push(id);
+        return id;
+      }
+
+      function clearTimers() {
+        timers.forEach(clearTimeout);
+        timers = [];
+        isAnimating = false;
+      }
+
+      function getRelRect(el) {
+        const base = diagramInner.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return {
+          left: r.left - base.left,
+          right: r.right - base.left,
+          top: r.top - base.top,
+          bottom: r.bottom - base.top,
+          cx: (r.left + r.right) / 2 - base.left,
+          cy: (r.top + r.bottom) / 2 - base.top
+        };
+      }
+
+      function buildConnectors() {
+        step1ArrowsGroup.innerHTML = '';
+        step2ArrowsGroup.innerHTML = '';
+        step1Lines = [];
+        step2Paths = [];
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const preset = getPreset();
+
+        // Step 1 vertical dashed arrows from each source cell to its key cell
+        const keysBoxR = getRelRect(keysBox);
+        for (let i = 0; i < srcTokens.length; i++) {
+          const srcR = getRelRect(srcTokens[i].parentElement);
+          const x = srcR.cx;
+          const y1 = srcR.bottom + 2;
+          const y2 = keysBoxR.top + 6;
+
+          const line = document.createElementNS(svgNS, 'line');
+          line.setAttribute('x1', x.toFixed(1));
+          line.setAttribute('y1', y1.toFixed(1));
+          line.setAttribute('x2', x.toFixed(1));
+          line.setAttribute('y2', y2.toFixed(1));
+          line.setAttribute('class', 'arrow-line');
+          line.setAttribute('marker-end', 'url(#arrowhead-gray)');
+          step1ArrowsGroup.appendChild(line);
+          step1Lines.push(line);
+        }
+
+        // Step 2 smooth curved arrows from each key cell to its sorted output slot
+        preset.sortSequence.forEach(step => {
+          const keyCellR = getRelRect(keyTokens[step.origIndex].parentElement);
+          const outR = getRelRect(outCells[step.outIndex]);
+
+          const x1 = keyCellR.cx;
+          const y1 = keysBoxR.bottom + 2;
+          const x2 = outR.cx;
+          const y2 = outR.top + 4;
+          const midY = (y1 + y2) / 2;
+
+          const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+          const path = document.createElementNS(svgNS, 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('class', 'sort-path');
+          path.setAttribute('marker-end', 'url(#arrowhead-sky)');
+          step2ArrowsGroup.appendChild(path);
+          step2Paths.push(path);
+        });
+
+        syncConnectorClasses();
+      }
+
+      function syncConnectorClasses() {
+        if (currentStep === 0) {
+          step1Lines.forEach(l => l.setAttribute('class', 'arrow-line'));
+          step2Paths.forEach(p => p.setAttribute('class', 'sort-path'));
+        } else if (currentStep === 1 && !isAnimating) {
+          step1Lines.forEach(l => l.setAttribute('class', 'arrow-line visible'));
+          step2Paths.forEach(p => p.setAttribute('class', 'sort-path'));
+        } else if (currentStep === 2 && !isAnimating) {
+          step1Lines.forEach(l => l.setAttribute('class', 'arrow-line visible faded'));
+          step2Paths.forEach(p => p.setAttribute('class', 'sort-path faded'));
+        }
+      }
+
+      function renderPresetDOM() {
+        const preset = getPreset();
+        const n = preset.items.length;
+        const isLongFn = preset.keyFn.length > 6;
+
+        sourceNoteSub.textContent = preset.sourceSub;
+        srcSlotsGrid.style.gridTemplateColumns = preset.srcCols;
+        fnSlotsGrid.style.gridTemplateColumns = preset.srcCols;
+        keysSlotsGrid.style.gridTemplateColumns = preset.srcCols;
+        outputSlotsGrid.style.gridTemplateColumns = preset.outCols;
+
+        // Rebuild slot grids dynamically so custom lists of any length (1..8) work seamlessly
+        srcSlotsGrid.innerHTML = preset.items
+          .map((item, i) =>
+            `<div class="slot-cell">` +
+            `<span class="token token-${item.type}" id="src-${i}">${escapeHtml(item.text)}</span>` +
+            (i < n - 1 ? `<span class="comma">,</span>` : '') +
+            `</div>`
+          )
+          .join('');
+
+        const fnInner = isLongFn
+          ? `<span class="fn-name">${escapeHtml(preset.keyFn)}</span><span class="fn-paren">( )</span>`
+          : `<span class="fn-name">${escapeHtml(preset.keyFn)}</span><span class="fn-paren">( &nbsp; )</span>`;
+        const fnCls = isLongFn ? 'fn-badge fn-long' : 'fn-badge';
+
+        fnSlotsGrid.innerHTML = preset.items
+          .map((_, i) =>
+            `<div class="slot-cell">` +
+            `<span class="${fnCls}" id="fn-${i}">${fnInner}</span>` +
+            `</div>`
+          )
+          .join('');
+
+        keysSlotsGrid.innerHTML = preset.items
+          .map((item, i) =>
+            `<div class="slot-cell">` +
+            `<span class="token token-${item.keyType}" id="key-${i}">${escapeHtml(item.keyText)}</span>` +
+            `<span class="key-rank" id="rank-${i}">#${item.rank}</span>` +
+            `</div>`
+          )
+          .join('');
+
+        outputSlotsGrid.innerHTML = preset.sortSequence
+          .map((step, outIdx) => {
+            const origItem = preset.items[step.origIndex];
+            return (
+              `<div class="slot-cell" id="out-cell-${outIdx}">` +
+              `<span class="output-slot-placeholder" id="placeholder-${outIdx}"></span>` +
+              `<span class="token token-${origItem.type} output-token" id="out-${outIdx}">${escapeHtml(origItem.text)}</span>` +
+              (outIdx < n - 1 ? `<span class="comma">,</span>` : '') +
+              `</div>`
+            );
+          })
+          .join('');
+
+        srcTokens = [];
+        fnBadges = [];
+        keyTokens = [];
+        keyRanks = [];
+        outTokens = [];
+        outCells = [];
+        placeholders = [];
+
+        for (let i = 0; i < n; i++) {
+          srcTokens.push(document.getElementById('src-' + i));
+          fnBadges.push(document.getElementById('fn-' + i));
+          keyTokens.push(document.getElementById('key-' + i));
+          keyRanks.push(document.getElementById('rank-' + i));
+          outTokens.push(document.getElementById('out-' + i));
+          outCells.push(document.getElementById('out-cell-' + i));
+          placeholders.push(document.getElementById('placeholder-' + i));
+        }
+
+        orderHint.textContent = preset.orderHintText;
+      }
+
+      function updateModeUI() {
+        const preset = getPreset();
+        const fn = preset.keyFn;
+        const isSorted = mode === 'sorted';
+        modeSortedBtn.setAttribute('aria-pressed', String(isSorted));
+        modeMethodBtn.setAttribute('aria-pressed', String(!isSorted));
+
+        modeSortedBtn.textContent = `sorted(..., key=${fn})`;
+        modeMethodBtn.textContent = `list.sort(key=${fn})`;
+
+        if (isSorted) {
+          codeExpression.innerHTML =
+            `<span class="code-fn">sorted</span><span>(items,&nbsp;</span>` +
+            `<span class="code-kw">key</span><span>=</span><span class="code-fn">${escapeHtml(fn)}</span><span>)</span>`;
+          outputNoteSub.textContent = 'Returned as a new list';
+        } else {
+          codeExpression.innerHTML =
+            `<span>items.</span><span class="code-fn">sort</span><span>(</span>` +
+            `<span class="code-kw">key</span><span>=</span><span class="code-fn">${escapeHtml(fn)}</span><span>)</span>` +
+            `<span class="code-muted">&nbsp;&nbsp;# mutates items in place</span>`;
+          outputNoteSub.textContent = 'Updated in place';
+        }
+
+        updateNoneSection();
+      }
+
+      function updateNoneSection() {
+        const preset = getPreset();
+        const nb = preset.noneBehavior;
+        const isSorted = mode === 'sorted';
+
+        if (isSorted) {
+          noneCallEl.innerHTML =
+            `<span class="code-fn">sorted</span>(items, <span class="code-kw">key</span>=<span class="token-bool">None</span>)`;
+        } else {
+          noneCallEl.innerHTML =
+            `items.<span class="code-fn">sort</span>(<span class="code-kw">key</span>=<span class="token-bool">None</span>)`;
+        }
+
+        noneCompareEl.innerHTML = nb.compareHtml;
+        noneResultBox.classList.remove('is-error', 'is-ok');
+
+        if (nb.isError) {
+          noneResultBox.classList.add('is-error');
+          noneResultLabel.textContent = 'Raises Exception';
+          noneResultEl.className = 'none-error-msg';
+          noneResultEl.textContent = nb.resultText;
+        } else {
+          noneResultBox.classList.add('is-ok');
+          noneResultLabel.textContent = isSorted ? 'Returned List' : 'In-Place Result';
+          noneResultEl.className = 'none-code';
+          noneResultEl.innerHTML = nb.resultHtml;
+        }
+
+        noneNoteEl.innerHTML = nb.noteHtml;
+      }
+
+      function updateControls() {
+        const fn = getPreset().keyFn;
+        pills.forEach((pill, idx) => {
+          pill.classList.remove('active', 'done');
+          if (idx === currentStep) {
+            pill.classList.add('active');
+          } else if (idx < currentStep) {
+            pill.classList.add('done');
+          }
+        });
+
+        resetBtn.disabled = currentStep === 0 && !isAnimating;
+
+        if (currentStep === 0) {
+          nextBtn.innerHTML = `Step 1: Apply key=${escapeHtml(fn)} &rarr;`;
+        } else if (currentStep === 1) {
+          nextBtn.innerHTML = 'Step 2: Sort &amp; Drop Keys &rarr;';
+        } else {
+          nextBtn.innerHTML = 'Replay from Start &#8634;';
+        }
+      }
+
+      function resetVisuals() {
+        const fn = getPreset().keyFn;
+        clearTimers();
+        currentStep = 0;
+
+        srcTokens.forEach(t => t.classList.remove('highlight-src', 'highlight-pick'));
+        fnBadges.forEach(b => b.classList.remove('visible', 'active', 'faded'));
+        keyTokens.forEach(k => k.classList.remove('revealed', 'highlight-key', 'consumed'));
+        keyRanks.forEach(r => r.classList.remove('visible'));
+
+        keysBox.classList.add('hidden-box');
+        keysBox.classList.remove('dropped');
+        keysNoteLeft.classList.add('muted-note');
+        keysNoteRight.classList.add('muted-note');
+
+        orderHint.classList.remove('visible', 'faded');
+
+        outputNoteLeft.classList.add('muted-note');
+        outputListRow.classList.add('waiting');
+        outputListRow.classList.remove('complete');
+        outTokens.forEach(t => t.classList.remove('placed', 'just-placed'));
+        placeholders.forEach(p => { p.style.opacity = '1'; });
+
+        step1Lines.forEach(l => {
+          l.setAttribute('class', 'arrow-line');
+          l.setAttribute('marker-end', 'url(#arrowhead-gray)');
+        });
+        step2Paths.forEach(p => p.setAttribute('class', 'sort-path'));
+
+        statusText.innerHTML =
+          `Ready: click <strong>Step 1: Apply key=${escapeHtml(fn)}</strong> to generate a comparison key for each item.`;
+        updateControls();
+      }
+
+      function runStep1(instant = false) {
+        const preset = getPreset();
+        const fn = preset.keyFn;
+        const n = preset.items.length;
+        resetVisuals();
+        currentStep = 1;
+        keysBox.classList.remove('hidden-box');
+        keysNoteLeft.classList.remove('muted-note');
+        keysNoteRight.classList.remove('muted-note');
+
+        if (instant) {
+          for (let i = 0; i < n; i++) {
+            fnBadges[i].classList.add('visible');
+            keyTokens[i].classList.add('revealed');
+            step1Lines[i].setAttribute('class', 'arrow-line visible');
+          }
+          statusText.innerHTML =
+            `<strong>Step 1 complete:</strong> <code>${escapeHtml(fn)}()</code> generated transient comparison keys (<code>${escapeHtml(preset.keysSummary)}</code>). Click <strong>Step 2</strong> to sort by these keys.`;
+          updateControls();
+          return;
+        }
+
+        isAnimating = true;
+        updateControls();
+        statusText.innerHTML =
+          `<strong>Step 1:</strong> Applying <code>${escapeHtml(fn)}()</code> to each source item to generate transient comparison keys&hellip;`;
+
+        for (let i = 0; i < n; i++) {
+          schedule(() => {
+            srcTokens.forEach(t => t.classList.remove('highlight-src'));
+            fnBadges.forEach(b => b.classList.remove('active'));
+            step1Lines.forEach(l => {
+              if (l.classList.contains('visible')) {
+                l.classList.remove('active');
+                l.setAttribute('marker-end', 'url(#arrowhead-gray)');
+              }
+            });
+
+            srcTokens[i].classList.add('highlight-src');
+            fnBadges[i].classList.add('visible', 'active');
+            step1Lines[i].setAttribute('class', 'arrow-line visible active');
+            step1Lines[i].setAttribute('marker-end', 'url(#arrowhead-blue)');
+            keyTokens[i].classList.add('revealed');
+          }, i * 320);
+        }
+
+        schedule(() => {
+          srcTokens.forEach(t => t.classList.remove('highlight-src'));
+          fnBadges.forEach(b => b.classList.remove('active'));
+          step1Lines.forEach(l => {
+            l.classList.remove('active');
+            l.setAttribute('marker-end', 'url(#arrowhead-gray)');
+          });
+          isAnimating = false;
+          statusText.innerHTML =
+            `<strong>Step 1 complete:</strong> <code>${escapeHtml(fn)}()</code> generated transient comparison keys (<code>${escapeHtml(preset.keysSummary)}</code>). Click <strong>Step 2</strong> to sort by these keys.`;
+          updateControls();
+        }, n * 320 + 220);
+      }
+
+      function runStep2() {
+        const preset = getPreset();
+        const total = preset.sortSequence.length;
+
+        // Ensure Step 1 state is in place before running Step 2
+        if (currentStep < 1 || isAnimating) {
+          runStep1(true);
+        }
+
+        clearTimers();
+        currentStep = 2;
+        isAnimating = true;
+        updateControls();
+
+        outputNoteLeft.classList.remove('muted-note');
+        outputListRow.classList.remove('waiting');
+        orderHint.classList.add('visible');
+
+        statusText.innerHTML =
+          `<strong>Step 2:</strong> Ordering by comparison keys (<code>${escapeHtml(preset.orderHintText)}</code>) and placing each original item&hellip;`;
+
+        preset.sortSequence.forEach((item, seqIdx) => {
+          schedule(() => {
+            // Clear previous transient highlights
+            srcTokens.forEach(t => t.classList.remove('highlight-pick'));
+            keyTokens.forEach(k => k.classList.remove('highlight-key'));
+            outTokens.forEach(o => o.classList.remove('just-placed'));
+
+            // Highlight chosen comparison key & its original source item
+            keyTokens[item.origIndex].classList.add('highlight-key');
+            keyRanks[item.origIndex].classList.add('visible');
+            srcTokens[item.origIndex].classList.add('highlight-pick');
+
+            // Show arrow to output slot
+            step2Paths[seqIdx].setAttribute('class', 'sort-path visible');
+
+            // Place original value into output list
+            placeholders[item.outIndex].style.opacity = '0';
+            outTokens[item.outIndex].classList.add('placed', 'just-placed');
+
+            statusText.innerHTML =
+              `<strong>Step 2 (${seqIdx + 1}/${total}):</strong> Key <code>${escapeHtml(item.keyText)}</code> ranks #${seqIdx + 1} &rarr; placing original item <code>${escapeHtml(item.origText)}</code> into index ${item.outIndex}.`;
+          }, seqIdx * 720);
+
+          // Mark key as consumed right before next item
+          schedule(() => {
+            keyTokens[item.origIndex].classList.remove('highlight-key');
+            keyTokens[item.origIndex].classList.add('consumed');
+            srcTokens[item.origIndex].classList.remove('highlight-pick');
+          }, seqIdx * 720 + 580);
+        });
+
+        // Final phase of Step 2: drop intermediate comparison keys
+        const dropDelay = total * 720 + 260;
+        schedule(() => {
+          outTokens.forEach(o => o.classList.remove('just-placed'));
+          outputListRow.classList.add('complete');
+
+          // Drop transient keys & fade helper arrows
+          keysBox.classList.add('dropped');
+          keysNoteLeft.classList.add('muted-note');
+          keysNoteRight.classList.add('muted-note');
+          fnBadges.forEach(b => b.classList.add('faded'));
+          step1Lines.forEach(l => l.setAttribute('class', 'arrow-line visible faded'));
+          step2Paths.forEach(p => p.setAttribute('class', 'sort-path faded'));
+          orderHint.classList.add('faded');
+
+          isAnimating = false;
+          const resultPhrase = mode === 'sorted'
+            ? 'New sorted list returned'
+            : 'List updated in place';
+          statusText.innerHTML =
+            `<strong>Step 2 complete:</strong> ${resultPhrase} as <code>${escapeHtml(preset.outputListText)}</code> and intermediate keys were dropped. ${preset.preserveNote}`;
+          updateControls();
+        }, dropDelay);
+      }
+
+      function selectPreset(keyName) {
+        if (!PRESETS[keyName]) return;
+        activePresetKey = keyName;
+        activeState = null;
+        clearInputError();
+        itemsInput.value = formatPresetInputList(PRESETS[keyName]);
+        renderPresetDOM();
+        updateModeUI();
+        resetVisuals();
+        requestAnimationFrame(() => buildConnectors());
+      }
+
+      function applyCustomInput() {
+        const parsed = parsePythonListLiteral(itemsInput.value);
+        if (parsed.error) {
+          showInputError(parsed.error);
+          return;
+        }
+        const built = buildCustomState(activePresetKey, parsed.items);
+        if (built.error) {
+          showInputError(built.error);
+          return;
+        }
+        clearInputError();
+        activeState = built.state;
+        renderPresetDOM();
+        updateModeUI();
+        resetVisuals();
+        requestAnimationFrame(() => buildConnectors());
+      }
+
+      // Event listeners
+      keySelect.addEventListener('change', () => {
+        selectPreset(keySelect.value);
+      });
+
+      itemsApplyBtn.addEventListener('click', () => {
+        applyCustomInput();
+      });
+
+      itemsInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCustomInput();
+        }
+      });
+
+      itemsInput.addEventListener('input', () => {
+        if (itemsInput.classList.contains('is-invalid')) {
+          clearInputError();
+        }
+      });
+
+      nextBtn.addEventListener('click', () => {
+        if (currentStep === 0) {
+          runStep1(false);
+        } else if (currentStep === 1) {
+          runStep2();
+        } else {
+          resetVisuals();
+        }
+      });
+
+      resetBtn.addEventListener('click', () => {
+        resetVisuals();
+      });
+
+      pills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          const target = Number(pill.dataset.step);
+          if (target === 0) {
+            resetVisuals();
+          } else if (target === 1) {
+            runStep1(false);
+          } else if (target === 2) {
+            runStep2();
+          }
+        });
+      });
+
+      modeSortedBtn.addEventListener('click', () => {
+        mode = 'sorted';
+        updateModeUI();
+      });
+
+      modeMethodBtn.addEventListener('click', () => {
+        mode = 'method';
+        updateModeUI();
+      });
+
+      // Keep SVG arrows aligned on resize / font load
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => buildConnectors());
+        ro.observe(diagramInner);
+      }
+      window.addEventListener('resize', buildConnectors);
+
+      // Initial render
+      renderPresetDOM();
+      updateModeUI();
+      buildConnectors();
+      updateControls();
+    })();
+  </script>
+</body>
+</html>
