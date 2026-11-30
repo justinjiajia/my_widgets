@@ -464,6 +464,13 @@
       transition: opacity 0.35s ease;
     }
 
+    .fn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+    }
+
     .bracket {
       font-family: var(--font-mono);
       font-size: 1.35rem;
@@ -479,6 +486,10 @@
 
     .bracket-close {
       margin-left: 6px;
+    }
+
+    .bracket-ghost {
+      visibility: hidden;
     }
 
     .slots-grid {
@@ -554,25 +565,23 @@
       transform: scale(1.05);
     }
 
-    /* Middle transform band with str( ) badges */
+    /* Middle transform band with fn( ) aligned so dashed line passes right through ( ) */
     .transform-band {
       min-height: 78px;
     }
 
-    .fn-slots {
-      padding: 0 26px;
-    }
-
     .fn-badge {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       font-family: var(--font-mono);
       font-size: 0.98rem;
-      background: var(--surface);
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid transparent;
+      background: transparent;
+      padding: 2px 0;
       opacity: 0;
       transform: translateY(-6px);
-      transition: opacity 0.3s ease, transform 0.3s ease, border-color 0.25s ease, background 0.25s ease;
+      transition: opacity 0.3s ease, transform 0.3s ease;
       white-space: nowrap;
     }
 
@@ -581,36 +590,52 @@
       transform: translateY(0);
     }
 
-    .fn-badge.active {
-      border-color: #93c5fd;
-      background: #eff6ff;
-    }
-
     .fn-badge.faded {
       opacity: 0.18;
     }
 
     .fn-badge.fn-long {
       font-size: 0.8rem;
-      padding: 3px 6px;
     }
 
     .fn-name {
+      position: absolute;
+      right: 100%;
+      margin-right: 1px;
+      top: 50%;
+      transform: translateY(-50%);
       color: var(--fn-blue);
       font-weight: 700;
+      transition: color 0.2s ease, text-shadow 0.2s ease;
     }
 
     .fn-paren {
+      display: inline-block;
       color: #64748b;
+      letter-spacing: 0.08em;
+      transition: color 0.2s ease;
+    }
+
+    .fn-badge.active .fn-name {
+      color: #1e40af;
+      text-shadow: 0 0 10px rgba(29, 78, 216, 0.28);
+    }
+
+    .fn-badge.active .fn-paren {
+      color: var(--fn-blue);
+      font-weight: 700;
     }
 
     /* Comparison keys dashed box */
     .keys-box {
       position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       border: 2px dashed var(--transient-blue);
       border-radius: var(--radius-md);
       background: var(--transient-bg);
-      padding: 12px 26px;
+      padding: 12px;
       transition: opacity 0.55s ease, transform 0.55s ease, border-color 0.4s ease, background 0.4s ease;
     }
 
@@ -1113,44 +1138,19 @@
             </div>
             <div class="list-row">
               <span class="bracket bracket-open">[</span>
-              <div class="slots-grid" id="src-slots-grid">
-                <div class="slot-cell">
-                  <span class="token token-str" id="src-0">'Charles'</span>
-                  <span class="comma">,</span>
-                </div>
-                <div class="slot-cell">
-                  <span class="token token-str" id="src-1">'Business Analyst'</span>
-                  <span class="comma">,</span>
-                </div>
-                <div class="slot-cell">
-                  <span class="token token-int" id="src-2">9</span>
-                  <span class="comma">,</span>
-                </div>
-                <div class="slot-cell">
-                  <span class="token token-bool" id="src-3">True</span>
-                </div>
-              </div>
+              <div class="slots-grid" id="src-slots-grid"></div>
               <span class="bracket bracket-close">]</span>
             </div>
             <div class="note-right"></div>
           </div>
 
-          <!-- Band 2: str( ) function application -->
+          <!-- Band 2: key function application -->
           <div class="band transform-band">
             <div></div>
-            <div class="slots-grid fn-slots" id="fn-slots-grid">
-              <div class="slot-cell">
-                <span class="fn-badge" id="fn-0"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
-              </div>
-              <div class="slot-cell">
-                <span class="fn-badge" id="fn-1"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
-              </div>
-              <div class="slot-cell">
-                <span class="fn-badge" id="fn-2"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
-              </div>
-              <div class="slot-cell">
-                <span class="fn-badge" id="fn-3"><span class="fn-name">str</span><span class="fn-paren">( &nbsp; )</span></span>
-              </div>
+            <div class="fn-row">
+              <span class="bracket bracket-open bracket-ghost" aria-hidden="true">[</span>
+              <div class="slots-grid" id="fn-slots-grid"></div>
+              <span class="bracket bracket-close bracket-ghost" aria-hidden="true">]</span>
             </div>
             <div></div>
           </div>
@@ -1161,24 +1161,9 @@
               Latent comparison keys to determine the order of original values
             </div>
             <div class="keys-box hidden-box" id="keys-box">
-              <div class="slots-grid" id="keys-slots-grid">
-                <div class="slot-cell">
-                  <span class="token token-str" id="key-0">'Charles'</span>
-                  <span class="key-rank" id="rank-0">#3</span>
-                </div>
-                <div class="slot-cell">
-                  <span class="token token-str" id="key-1">'Business Analyst'</span>
-                  <span class="key-rank" id="rank-1">#2</span>
-                </div>
-                <div class="slot-cell">
-                  <span class="token token-str" id="key-2">'9'</span>
-                  <span class="key-rank" id="rank-2">#1</span>
-                </div>
-                <div class="slot-cell">
-                  <span class="token token-str" id="key-3">'True'</span>
-                  <span class="key-rank" id="rank-3">#4</span>
-                </div>
-              </div>
+              <span class="bracket bracket-open bracket-ghost" aria-hidden="true">[</span>
+              <div class="slots-grid" id="keys-slots-grid"></div>
+              <span class="bracket bracket-close bracket-ghost" aria-hidden="true">]</span>
               <div class="dropped-pill" aria-hidden="true">
                 <span>Intermediate keys dropped</span>
               </div>
@@ -1188,12 +1173,10 @@
             </div>
           </div>
 
-          <!-- Band 4: Gap for sorting arrows & lexicographical order caption -->
+          <!-- Band 4: Gap for sorting arrows & order caption -->
           <div class="band sort-gap-band">
             <div></div>
-            <div class="order-hint" id="order-hint">
-              '9' &lt; 'Business Analyst' &lt; 'Charles' &lt; 'True'
-            </div>
+            <div class="order-hint" id="order-hint"></div>
             <div></div>
           </div>
 
@@ -1205,27 +1188,7 @@
             </div>
             <div class="list-row output-list-row waiting" id="output-list-row">
               <span class="bracket bracket-open">[</span>
-              <div class="output-slots-grid" id="output-slots-grid">
-                <div class="slot-cell" id="out-cell-0">
-                  <span class="output-slot-placeholder" id="placeholder-0"></span>
-                  <span class="token token-int output-token" id="out-0">9</span>
-                  <span class="comma">,</span>
-                </div>
-                <div class="slot-cell" id="out-cell-1">
-                  <span class="output-slot-placeholder" id="placeholder-1"></span>
-                  <span class="token token-str output-token" id="out-1">'Business Analyst'</span>
-                  <span class="comma">,</span>
-                </div>
-                <div class="slot-cell" id="out-cell-2">
-                  <span class="output-slot-placeholder" id="placeholder-2"></span>
-                  <span class="token token-str output-token" id="out-2">'Charles'</span>
-                  <span class="comma">,</span>
-                </div>
-                <div class="slot-cell" id="out-cell-3">
-                  <span class="output-slot-placeholder" id="placeholder-3"></span>
-                  <span class="token token-bool output-token" id="out-3">True</span>
-                </div>
-              </div>
+              <div class="output-slots-grid" id="output-slots-grid"></div>
               <span class="bracket bracket-close">]</span>
             </div>
             <div class="note-right"></div>
@@ -1479,7 +1442,6 @@
           return { error: 'Please enter at least 1 item in the list.' };
         }
 
-        // Split top-level comma-separated tokens respecting single/double quotes
         const rawTokens = [];
         let buf = '';
         let quote = null;
@@ -1627,7 +1589,6 @@
           });
         }
 
-        // Stable sort by comparison key
         const indexed = computedItems.map((it, idx) => ({ it, origIndex: idx }));
         indexed.sort((a, b) => {
           const cmp = comparePyValues(a.it.keyVal, b.it.keyVal);
@@ -1649,7 +1610,6 @@
           ? 'Mixed types: ' + uniqueTypes.join(', ')
           : 'Custom list (' + uniqueTypes[0] + ')';
 
-        // Build order hint using <= for ties and < for strict order
         let orderHintText = '';
         for (let i = 0; i < indexed.length; i++) {
           if (i > 0) {
@@ -1659,7 +1619,6 @@
           orderHintText += indexed[i].it.keyText;
         }
 
-        // Compute key=None behavior dynamically
         const allStr = computedItems.every(it => it.pyType === 'str');
         const allNum = computedItems.every(it => it.pyType === 'int' || it.pyType === 'float' || it.pyType === 'bool');
         let noneBehavior;
@@ -1689,7 +1648,6 @@
               : 'Items are compared directly by their natural numeric value without applying <code>' + escapeHtml(keyFn) + '</code>.'
           };
         } else {
-          // Find first incompatible pair
           let badA = computedItems[0];
           let badB = computedItems[1];
           for (let i = 1; i < computedItems.length; i++) {
@@ -1771,7 +1729,7 @@
         const svgNS = 'http://www.w3.org/2000/svg';
         const preset = getPreset();
 
-        // Step 1 vertical dashed arrows from each source cell to its key cell
+        // Step 1 vertical dashed arrows from each source cell straight through the center of fn( ) to its key cell
         const keysBoxR = getRelRect(keysBox);
         for (let i = 0; i < srcTokens.length; i++) {
           const srcR = getRelRect(srcTokens[i].parentElement);
@@ -1837,7 +1795,6 @@
         keysSlotsGrid.style.gridTemplateColumns = preset.srcCols;
         outputSlotsGrid.style.gridTemplateColumns = preset.outCols;
 
-        // Rebuild slot grids dynamically so custom lists of any length (1..8) work seamlessly
         srcSlotsGrid.innerHTML = preset.items
           .map((item, i) =>
             `<div class="slot-cell">` +
@@ -1847,9 +1804,9 @@
           )
           .join('');
 
-        const fnInner = isLongFn
-          ? `<span class="fn-name">${escapeHtml(preset.keyFn)}</span><span class="fn-paren">( )</span>`
-          : `<span class="fn-name">${escapeHtml(preset.keyFn)}</span><span class="fn-paren">( &nbsp; )</span>`;
+        const fnInner =
+          `<span class="fn-name">${escapeHtml(preset.keyFn)}</span>` +
+          `<span class="fn-paren">(&nbsp;&nbsp;)</span>`;
         const fnCls = isLongFn ? 'fn-badge fn-long' : 'fn-badge';
 
         fnSlotsGrid.innerHTML = preset.items
@@ -2080,7 +2037,6 @@
         const preset = getPreset();
         const total = preset.sortSequence.length;
 
-        // Ensure Step 1 state is in place before running Step 2
         if (currentStep < 1 || isAnimating) {
           runStep1(true);
         }
@@ -2099,20 +2055,16 @@
 
         preset.sortSequence.forEach((item, seqIdx) => {
           schedule(() => {
-            // Clear previous transient highlights
             srcTokens.forEach(t => t.classList.remove('highlight-pick'));
             keyTokens.forEach(k => k.classList.remove('highlight-key'));
             outTokens.forEach(o => o.classList.remove('just-placed'));
 
-            // Highlight chosen comparison key & its original source item
             keyTokens[item.origIndex].classList.add('highlight-key');
             keyRanks[item.origIndex].classList.add('visible');
             srcTokens[item.origIndex].classList.add('highlight-pick');
 
-            // Show arrow to output slot
             step2Paths[seqIdx].setAttribute('class', 'sort-path visible');
 
-            // Place original value into output list
             placeholders[item.outIndex].style.opacity = '0';
             outTokens[item.outIndex].classList.add('placed', 'just-placed');
 
@@ -2120,7 +2072,6 @@
               `<strong>Step 2 (${seqIdx + 1}/${total}):</strong> Key <code>${escapeHtml(item.keyText)}</code> ranks #${seqIdx + 1} &rarr; placing original item <code>${escapeHtml(item.origText)}</code> into index ${item.outIndex}.`;
           }, seqIdx * 720);
 
-          // Mark key as consumed right before next item
           schedule(() => {
             keyTokens[item.origIndex].classList.remove('highlight-key');
             keyTokens[item.origIndex].classList.add('consumed');
@@ -2128,13 +2079,11 @@
           }, seqIdx * 720 + 580);
         });
 
-        // Final phase of Step 2: drop intermediate comparison keys
         const dropDelay = total * 720 + 260;
         schedule(() => {
           outTokens.forEach(o => o.classList.remove('just-placed'));
           outputListRow.classList.add('complete');
 
-          // Drop transient keys & fade helper arrows
           keysBox.classList.add('dropped');
           keysNoteLeft.classList.add('muted-note');
           keysNoteRight.classList.add('muted-note');
